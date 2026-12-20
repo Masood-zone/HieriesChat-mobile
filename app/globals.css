@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0");
 @import "tailwindcss";
 
 /*
@@ -5,6 +6,7 @@
  * A calm, warm, light-mode system: warm paper surfaces, Deep Navy authority,
  * Muted Gold highlights. Strictly light-mode. See heireischat_design_system.md.
  */
+
 @theme {
   /* Colors — surfaces & ink */
   --color-background: #fbf9f4;
@@ -97,6 +99,13 @@
   --ease-state-change: ease-out;
   --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
   --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+
+  /* Spacing tokens */
+  --spacing-page-margin: 16px;
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
 }
 
 @layer base {
@@ -120,5 +129,42 @@
   /* Quiet, purposeful focus rings in Muted Gold */
   :focus-visible {
     outline: none;
+  }
+}
+
+@layer utilities {
+  .px-page-margin {
+    padding-left: var(--spacing-page-margin);
+    padding-right: var(--spacing-page-margin);
+  }
+
+  .gap-gutter-xs {
+    gap: var(--spacing-gutter-xs);
+  }
+
+  .gap-gutter-sm {
+    gap: var(--spacing-gutter-sm);
+  }
+
+  .gap-gutter-md {
+    gap: var(--spacing-gutter-md);
+  }
+
+  .gap-gutter-lg {
+    gap: var(--spacing-gutter-lg);
+  }
+
+  .material-symbols-outlined {
+    font-family: "Material Symbols Outlined";
+    font-weight: 400;
+    font-style: normal;
+    font-size: 24px;
+    display: inline-block;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    direction: ltr;
+    white-space: nowrap;
+    word-wrap: normal;
   }
 }
