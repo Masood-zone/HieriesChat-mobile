@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { signUpWithEmailAndPassword } from "@/lib/auth-client";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,6 +26,7 @@ export default function RegisterPage() {
         password,
       });
       setStatus("ok");
+      await router.push("/dashboard");
     } catch (err) {
       setStatus("error");
       setError(err instanceof Error ? err.message : "Could not create account.");

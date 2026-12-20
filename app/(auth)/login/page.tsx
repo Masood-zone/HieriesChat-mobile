@@ -2,20 +2,15 @@
 
 import { signInWithEmailAndPassword } from "@/lib/auth-client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 async function signInSocial(provider: "google" | "github") {
-  const res = await fetch("/api/auth/sign-in/social", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    credentials: "include",
-    body: JSON.stringify({ provider }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.url) return;
-  window.location.href = data.url;
+  window.location.href = `/api/auth/sign-in/${provider}`;
 }
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">(
@@ -33,6 +28,7 @@ export default function LoginPage() {
         password,
       });
       setStatus("ok");
+      await router.push("/dashboard");
     } catch (err) {
       setStatus("error");
       setError(
@@ -134,22 +130,13 @@ export default function LoginPage() {
 
         <p className="font-label text-label-sm text-muted text-center">
           Don't have an account?{" "}
-          <a
+          <Link
             href="/register"
             className="font-label text-label-sm text-gold-text underline hover:opacity-90"
           >
             Create one
-          </a>
+          </Link>
         </p>
-
-        <div className="pt-2 border-t border-border flex justify-center">
-          <button type="button" className="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-4 font-label text-label-lg text-ink hover:bg-sheet rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
-            <span className="font-label text-label-lg">Use another provider</span>
-            <span className="material-symbols-outlined text-[18px] text-muted" aria-hidden="true">
-              chevron_right
-            </span>
-          </button>
-        </div>
       </section>
     </main>
   );
