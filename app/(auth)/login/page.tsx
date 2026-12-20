@@ -16,7 +16,8 @@ async function signInSocial(provider: "google" | "github") {
 }
 
 export default function LoginPage() {
-  const [apiKey, setApiKey] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">(
     "idle",
   );
@@ -28,13 +29,15 @@ export default function LoginPage() {
     setStatus("loading");
     try {
       await signInWithEmailAndPassword({
-        email: apiKey,
-        password: "",
+        email,
+        password,
       });
       setStatus("ok");
     } catch (err) {
       setStatus("error");
-      setError(err instanceof Error ? err.message : "Could not sign in. Try again.");
+      setError(
+        err instanceof Error ? err.message : "Could not sign in. Try again.",
+      );
     }
   }
 
@@ -55,48 +58,46 @@ export default function LoginPage() {
           Hieries<span className="text-gold-text">Chat</span>
         </h1>
         <p className="font-body text-body-lg text-muted text-pretty max-w-[300px]">
-          Chat with powerful models. Search the web. Research anything.
+          Sign in to keep your chats and research.
         </p>
       </header>
 
       <section className="flex flex-col gap-gutter-lg pb-2">
         <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
           <div className="flex flex-col gap-gutter-sm w-full">
-            <label htmlFor="api-key-input" className="font-label text-label-md text-ink">
-              Paste your NVIDIA API key
+            <label htmlFor="email-input" className="font-label text-label-md text-ink">
+              Email
             </label>
-            <div className="flex items-center min-h-[52px] pl-4 pr-2 rounded-md border border-border bg-surface">
-              <input
-                id="api-key-input"
-                type="password"
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                placeholder="nvapi-..."
-                className="flex-1 min-w-0 border-0 bg-transparent p-0 text-ink placeholder:text-faint font-mono text-mono-sm focus:ring-0 focus:outline-none"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                disabled={status === "loading"}
-              />
-              <button
-                type="button"
-                disabled={status === "loading"}
-                className="inline-flex items-center gap-gutter-xs min-h-[44px] px-3 rounded-sm text-gold-text font-label text-label-md hover:bg-gold-tint active:bg-gold-tint transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              >
-                <span className="material-symbols-outlined text-[18px] text-gold" aria-hidden="true">
-                  content_paste
-                </span>
-                <span className="font-label text-label-md">
-                  {status === "loading" ? "Pasting…" : "Paste"}
-                </span>
-              </button>
-            </div>
+            <input
+              id="email-input"
+              type="email"
+              autoComplete="email"
+              placeholder="ada@example.com"
+              className="flex-1 min-w-0 border border-border rounded-md bg-surface p-3 text-ink placeholder:text-faint font-body text-body-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-col gap-gutter-sm w-full">
+            <label htmlFor="password-input" className="font-label text-label-md text-ink">
+              Password
+            </label>
+            <input
+              id="password-input"
+              type="password"
+              autoComplete="current-password"
+              placeholder="••••••••"
+              className="flex-1 min-w-0 border border-border rounded-md bg-surface p-3 text-ink placeholder:text-faint font-body text-body-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </div>
 
           <button
             type="submit"
             disabled={status === "loading"}
-            className="w-full inline-flex items-center justify-center min-h-[48px] px-6 rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-background active:opacity-90 disabled:opacity-50 disabled:pointer-events-none"
+            className="w-full inline-flex items-center justify-center min-h-[48px] px-6 rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors hover:opacity-95 disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold active:opacity-90"
           >
             Continue
           </button>
@@ -131,24 +132,15 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <div className="flex flex-col items-center text-center gap-gutter-xs">
+        <p className="font-label text-label-sm text-muted text-center">
+          Don't have an account?{" "}
           <a
-            href="https://build.nvidia.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center min-h-[44px] px-3 font-label text-label-md text-gold-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded-sm"
+            href="/register"
+            className="font-label text-label-sm text-gold-text underline hover:opacity-90"
           >
-            Get a free key at build.nvidia.com
+            Create one
           </a>
-          <p className="inline-flex items-center justify-center gap-gutter-xs font-label text-label-sm text-muted">
-            <span className="material-symbols-outlined text-[15px] text-muted" aria-hidden="true">
-              lock
-            </span>
-            <span className="font-label text-label-sm">
-              Your key stays on this phone, in secure storage.
-            </span>
-          </p>
-        </div>
+        </p>
 
         <div className="pt-2 border-t border-border flex justify-center">
           <button type="button" className="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-4 font-label text-label-lg text-ink hover:bg-sheet rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
