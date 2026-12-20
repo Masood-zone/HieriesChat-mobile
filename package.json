@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "pnpm prisma generate && pnpm prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint"
   },
@@ -36,6 +36,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "prisma": "6.16.2",
+    "server-only": "^0.0.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },

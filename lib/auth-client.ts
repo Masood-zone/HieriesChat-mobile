@@ -1,9 +1,7 @@
-import { auth } from "./auth";
-
 export const baseURL =
   typeof window !== "undefined"
     ? window.location.origin
-    : process.env.NEXT_PUBLIC_BETTER_AUTH_URL ?? auth.options.baseURL;
+    : process.env.NEXT_PUBLIC_BETTER_AUTH_URL;
 
 async function authRequest(
   path: string,
