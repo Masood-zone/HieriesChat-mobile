@@ -1,9 +1,11 @@
 "use client";
 
-import { signInWithEmailAndPassword } from "@/lib/auth-client";
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation } from "@tanstack/react-query";
+import { useSignIn, signInSchema, type SignInInput } from "@/hooks/useAuth";
 
 async function signInSocial(provider: "google" | "github") {
   window.location.href = `/api/auth/sign-in/${provider}`;
@@ -11,29 +13,19 @@ async function signInSocial(provider: "google" | "github") {
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">(
-    "idle",
-  );
-  const [error, setError] = useState<string | null>(null);
+  const signIn = useSignIn();
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setStatus("loading");
+  const form = useForm<SignInInput>({
+    resolver: zodResolver(signInSchema),
+    defaultValues: { email: "", password: "" },
+  });
+
+  async function onSubmit(values: SignInInput) {
     try {
-      await signInWithEmailAndPassword({
-        email,
-        password,
-      });
-      setStatus("ok");
+      await signIn.mutateAsync(values);
       await router.push("/dashboard");
-    } catch (err) {
-      setStatus("error");
-      setError(
-        err instanceof Error ? err.message : "Could not sign in. Try again.",
-      );
+    } catch {
+      // mutation error is surfaced via formError state below
     }
   }
 
@@ -59,7 +51,7 @@ export default function LoginPage() {
       </header>
 
       <section className="flex flex-col gap-gutter-lg pb-2">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-gutter-md">
           <div className="flex flex-col gap-gutter-sm w-full">
             <label htmlFor="email-input" className="font-label text-label-md text-ink">
               Email
@@ -70,9 +62,13 @@ export default function LoginPage() {
               autoComplete="email"
               placeholder="ada@example.com"
               className="flex-1 min-w-0 border border-border rounded-md bg-surface p-3 text-ink placeholder:text-faint font-body text-body-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              {...form.register("email")}
             />
+            {form.formState.errors.email && (
+              <p className="font-label text-label-sm text-danger text-left">
+                {form.formState.errors.email.message}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-gutter-sm w-full">
@@ -85,25 +81,29 @@ export default function LoginPage() {
               autoComplete="current-password"
               placeholder="••••••••"
               className="flex-1 min-w-0 border border-border rounded-md bg-surface p-3 text-ink placeholder:text-faint font-body text-body-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              {...form.register("password")}
             />
+            {form.formState.errors.password && (
+              <p className="font-label text-label-sm text-danger text-left">
+                {form.formState.errors.password.message}
+              </p>
+            )}
           </div>
+
+          {signIn.error && (
+            <p className="font-label text-label-sm text-danger text-center">
+              {signIn.error.message || "Could not sign in. Try again."}
+            </p>
+          )}
 
           <button
             type="submit"
-            disabled={status === "loading"}
+            disabled={signIn.isPending}
             className="w-full inline-flex items-center justify-center min-h-[48px] px-6 rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors hover:opacity-95 disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold active:opacity-90"
           >
             Continue
           </button>
         </form>
-
-        {status === "error" && error && (
-          <p className="font-label text-label-sm text-danger text-center">
-            {error}
-          </p>
-        )}
 
         <div className="flex flex-col items-center text-center gap-gutter-sm">
           <button
