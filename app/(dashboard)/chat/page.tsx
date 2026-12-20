@@ -127,8 +127,8 @@ export default function ChatPage() {
 
             <textarea
               rows={1}
-              placeholder="Message HeireisChat"
-              aria-label="Message HeireisChat"
+              placeholder="Message HieriesChat"
+              aria-label="Message HieriesChat"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={streaming}

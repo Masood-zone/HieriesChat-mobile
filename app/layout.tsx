@@ -22,8 +22,8 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "HeireisChat — think, search, research",
-    template: "%s · HeireisChat",
+    default: "HieriesChat — think, search, research",
+    template: "%s · HieriesChat",
   },
   description:
     "A calm place to think. Chat with powerful models, search the web, and research anything with cited depth.",

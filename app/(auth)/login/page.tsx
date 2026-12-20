@@ -1,7 +1,19 @@
 "use client";
 
-import { useState } from "react";
 import { signInWithEmailAndPassword } from "@/lib/auth-client";
+import { useState } from "react";
+
+async function signInSocial(provider: "google" | "github") {
+  const res = await fetch("/api/auth/sign-in/social", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ provider }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.url) return;
+  window.location.href = data.url;
+}
 
 export default function LoginPage() {
   const [apiKey, setApiKey] = useState("");
@@ -15,8 +27,6 @@ export default function LoginPage() {
     setError(null);
     setStatus("loading");
     try {
-      // signInWithEmailAndPassword signs into the platform account;
-      // the NVIDIA key is passed to AI services client-side via /api/chat headers
       await signInWithEmailAndPassword({
         email: apiKey,
         password: "",
@@ -24,9 +34,7 @@ export default function LoginPage() {
       setStatus("ok");
     } catch (err) {
       setStatus("error");
-      setError(
-        err instanceof Error ? err.message : "Could not sign in. Try again.",
-      );
+      setError(err instanceof Error ? err.message : "Could not sign in. Try again.");
     }
   }
 
@@ -44,7 +52,7 @@ export default function LoginPage() {
           </svg>
         </div>
         <h1 className="font-headline text-headline-lg text-ink mb-3">
-          Heireis<span className="text-gold-text">Chat</span>
+          Hieries<span className="text-gold-text">Chat</span>
         </h1>
         <p className="font-body text-body-lg text-muted text-pretty max-w-[300px]">
           Chat with powerful models. Search the web. Research anything.
@@ -99,6 +107,29 @@ export default function LoginPage() {
             {error}
           </p>
         )}
+
+        <div className="flex flex-col items-center text-center gap-gutter-sm">
+          <button
+            type="button"
+            onClick={() => signInSocial("google")}
+            className="inline-flex items-center justify-center w-full min-h-[44px] px-4 rounded-md border border-border bg-surface text-ink font-label text-label-md hover:bg-sheet transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              login
+            </span>
+            <span className="font-label text-label-md">Continue with Google</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => signInSocial("github")}
+            className="inline-flex items-center justify-center w-full min-h-[44px] px-4 rounded-md border border-border bg-surface text-ink font-label text-label-md hover:bg-sheet transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              code
+            </span>
+            <span className="font-label text-label-md">Continue with GitHub</span>
+          </button>
+        </div>
 
         <div className="flex flex-col items-center text-center gap-gutter-xs">
           <a

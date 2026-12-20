@@ -1,4 +1,4 @@
-// HeireisCode platform — Prisma schema
+// HieriesCode platform — Prisma schema
 // Better Auth core models (user/session/account/verification) + app models.
 
 generator client {

@@ -1,11 +1,11 @@
-# HeireisCode Platform — project notes
+# HieriesCode Platform — project notes
 
 ## Goal
 Vercel-hosted web platform for learners: research topics, AI help, document upload + Q&A, AI-assisted document generation.
 
 ## Stack
 - Next.js 16 App Router + TypeScript + Tailwind CSS v4
-- Better Auth (email/password) + Prisma adapter → PostgreSQL
+- Better Auth (email/password + Google & GitHub OAuth) + Prisma adapter → PostgreSQL
 - NVIDIA NIM (OpenAI-compatible API)
 - Document parsing in-memory only (no storage): unpdf (PDF), mammoth (DOCX)
 
@@ -26,7 +26,7 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - kebab-case file names; PascalCase React components; Next.js special files keep names.
 - One Prisma client in `lib/prisma.ts`; one auth client in `lib/auth-client.ts`.
 
-## Commands
+## Commands (all via pnpm)
 - `pnpm dev` — dev server
 - `pnpm build` — production build + type-check
 - `pnpm lint` — ESLint
@@ -35,6 +35,7 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 
 ## Env (`.env.local`, gitignored)
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, `NVIDIA_API_KEY`
+Plus optional social OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
 
 ## Design
 Applied from `Downloads/Telegram Desktop/stitch_heireischat_mobile_ai/stitch_heireischat_mobile_ai/heireischat_design_system.md`

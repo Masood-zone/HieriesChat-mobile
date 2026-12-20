@@ -44,7 +44,7 @@ export default function RegisterPage() {
           </svg>
         </div>
         <h1 className="font-headline text-headline-lg text-ink mb-3">
-          Heireis<span className="text-gold-text">Chat</span>
+          Hieries<span className="text-gold-text">Chat</span>
         </h1>
         <p className="font-body text-body-lg text-muted text-pretty max-w-[300px]">
           Create your account to keep your chats and research.

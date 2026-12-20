@@ -1,4 +1,4 @@
-# HeireisCode Platform
+# HieriesCode Platform
 
 A Vercel-hosted web platform for learners: research topics, AI help, document upload + Q&A, and AI-assisted document generation.
 
