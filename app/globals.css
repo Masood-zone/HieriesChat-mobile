@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+/*
+ * HeireisChat design tokens
+ * A calm, warm, light-mode system: warm paper surfaces, Deep Navy authority,
+ * Muted Gold highlights. Strictly light-mode. See heireischat_design_system.md.
+ */
+@theme {
+  /* Colors — surfaces & ink */
+  --color-background: #fbf9f4;
+  --color-on-background: #14213d;
+  --color-sheet: #f5f1e6;
+  --color-on-sheet: #14213d;
+  --color-surface: #ffffff;
+  --color-on-surface: #14213d;
+  --color-surface-code: #f7f4ec;
+  --color-on-surface-code: #14213d;
+  --color-border: #e6e0d0;
+  --color-ink: #14213d;
+  --color-muted: #5b6478;
+  --color-faint: #8a93a8;
+
+  /* Colors — accents & actions */
+  --color-primary: #14213d;
+  --color-on-primary: #f5f1e6;
+  --color-gold: #b8963e;
+  --color-gold-text: #8a6c22;
+  --color-gold-tint: #fbf3dc;
+  --color-on-gold-tint: #14213d;
+
+  /* Colors — semantic states */
+  --color-success: #3e7a2a;
+  --color-success-tint: #e8f3e1;
+  --color-on-success-tint: #3e7a2a;
+  --color-danger: #b03030;
+  --color-danger-tint: #f8e3e1;
+  --color-on-danger-tint: #b03030;
+  --color-research-teal: #1f6f6f;
+  --color-research-tint: #e3f1f0;
+  --color-on-research-tint: #1f6f6f;
+
+  /* Fonts */
+  --font-headline: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --font-title: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --font-body: var(--font-inter), "Inter", sans-serif;
+  --font-label: var(--font-inter), "Inter", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
+
+  /* Type scale */
+  --text-headline-lg: 28px;
+  --text-headline-lg--line-height: 34px;
+  --text-headline-lg--letter-spacing: -0.02em;
+  --text-headline-lg--font-weight: 700;
+
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 28px;
+  --text-title-lg--letter-spacing: -0.01em;
+  --text-title-lg--font-weight: 600;
+
+  --text-title-md: 17px;
+  --text-title-md--line-height: 24px;
+  --text-title-md--letter-spacing: -0.01em;
+  --text-title-md--font-weight: 600;
+
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 24px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 15px;
+  --text-body-md--line-height: 22px;
+  --text-body-md--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 13px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--font-weight: 500;
+
+  --text-label-sm: 12px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--letter-spacing: 0.01em;
+  --text-label-sm--font-weight: 500;
+
+  --text-mono-sm: 13px;
+  --text-mono-sm--line-height: 20px;
+  --text-mono-sm--font-weight: 400;
+
+  /* Radii — three-tier system */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+
+  /* Motion */
+  --ease-state-change: ease-out;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-background);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--color-gold-tint);
+    color: var(--color-ink);
+  }
+
+  /* Quiet, purposeful focus rings in Muted Gold */
+  :focus-visible {
+    outline: none;
+  }
+}

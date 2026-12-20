@@ -1,0 +1,36 @@
+"use client";
+
+import { signOut } from "@/lib/auth-client";
+
+export default function SettingsPage() {
+  return (
+    <section className="flex flex-col gap-section">
+      <div className="flex items-center justify-between">
+        <h1 className="font-headline text-headline-lg text-ink">Settings</h1>
+      </div>
+      <div className="flex flex-col gap-gutter-md">
+        <div className="rounded-md border border-border bg-surface p-4">
+          <h2 className="font-label text-label-md text-muted uppercase tracking-wider mb-3">Account</h2>
+          <p className="font-body text-body-lg text-muted">
+            Your account is tied to your email address. Password changes and profile edits come next.
+          </p>
+        </div>
+        <div className="rounded-md border border-border bg-surface p-4">
+          <h2 className="font-label text-label-md text-muted uppercase tracking-wider mb-3">AI provider</h2>
+          <p className="font-body text-body-lg text-muted">
+            HeireisChat uses NVIDIA NIM. Your API key stays on this device in secure storage.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            await signOut();
+          }}
+          className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-md border border-danger bg-danger-tint text-danger font-label text-label-md hover:bg-danger active:bg-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        >
+          Sign out
+        </button>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,43 @@
+# HeireisCode Platform — project notes
+
+## Goal
+Vercel-hosted web platform for learners: research topics, AI help, document upload + Q&A, AI-assisted document generation.
+
+## Stack
+- Next.js 16 App Router + TypeScript + Tailwind CSS v4
+- Better Auth (email/password) + Prisma adapter → PostgreSQL
+- NVIDIA NIM (OpenAI-compatible API)
+- Document parsing in-memory only (no storage): unpdf (PDF), mammoth (DOCX)
+
+## Structure
+- `app/` — routes/pages (thin wiring only)
+- `components/ui/` — UI primitives (button, input, textarea)
+- `components/(auth|dashboard|...)` — feature component shells
+- `lib/` — infra clients (prisma.ts, auth.ts, auth-client.ts, nvidia.ts, utils.ts)
+- `services/ai/*` — domain logic (chat streaming, document Q&A, generation, parsing)
+- `services/research/*` — topic/message CRUD
+- `types/*.ts` — per-feature types
+- `prisma/schema.prisma` — data model
+
+## Conventions
+- Pages stay thin; route handlers validate with zod, check session, call services.
+- Prisma queries live in services, never in route handlers/pages.
+- Server-only code (prisma, secrets, services) is never imported from `"use client"` components.
+- kebab-case file names; PascalCase React components; Next.js special files keep names.
+- One Prisma client in `lib/prisma.ts`; one auth client in `lib/auth-client.ts`.
+
+## Commands
+- `pnpm dev` — dev server
+- `pnpm build` — production build + type-check
+- `pnpm lint` — ESLint
+- `pnpm dlx prisma generate` — regenerate Prisma client
+- `pnpm dlx prisma migrate dev --name <name>` — run a migration
+
+## Env (`.env.local`, gitignored)
+`DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, `NVIDIA_API_KEY`
+
+## Design
+Applied from `Downloads/Telegram Desktop/stitch_heireischat_mobile_ai/stitch_heireischat_mobile_ai/heireischat_design_system.md`
+- Colors: background `#FBF9F4`, ink `#14213D`, gold `#B8963E`, sheet `#F5F1E6`, border `#E6E0D0`
+- Fonts: Space Grotesk (headings), Inter (UI), JetBrains Mono (code/mono)
+- Light-mode only, 390×844 mobile viewport, bottom-weighted controls, 44px min touch targets
