@@ -22,11 +22,18 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "HieriesChat — think, search, research",
-    template: "%s · HieriesChat",
+    default: "Hieries",
+    template: "%s · Hieries",
   },
   description:
     "A calm place to think. Chat with powerful models, search the web, and research anything with cited depth.",
+  icons: [
+    { rel: "icon", type: "image/x-icon", url: "/favicon.ico" },
+    { rel: "icon", type: "image/png", sizes: "32x32", url: "/favicon-32x32.png" },
+    { rel: "icon", type: "image/png", sizes: "16x16", url: "/favicon-16x16.png" },
+    { rel: "apple-touch-icon", url: "/apple-touch-icon.png" },
+    { rel: "manifest", url: "/site.webmanifest" },
+  ],
 };
 
 export default function RootLayout({
