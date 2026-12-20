@@ -1,0 +1,5 @@
+{
+  "project": "hierieschat-mobile",
+  "env": "development",
+  "file": ".env"
+}
