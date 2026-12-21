@@ -23,3 +23,33 @@ export function formatRelativeTime(date: Date | string): string {
   if (days < 7) return `${days}d`;
   return d.toLocaleDateString();
 }
+/** Copy text to the clipboard; false when the browser refuses. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/** "Today", "Yesterday" or "Earlier", for grouping a history list. */
+export function dayGroup(date: Date | string, now = new Date()): "Today" | "Yesterday" | "Earlier" {
+  const d = new Date(date);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (d.getTime() >= start) return "Today";
+  if (d.getTime() >= start - 86_400_000) return "Yesterday";
+  return "Earlier";
+}

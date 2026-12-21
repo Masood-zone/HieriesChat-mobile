@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { readChatStream } from "@/hooks/useChatStream";
 
 type ThreadMessage = {
   id: string;
@@ -81,27 +82,8 @@ export default function ResearchTopicPage() {
       });
       if (!res.ok || !res.body) throw new Error("Chat failed");
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split("\n\n");
-        buffer = events.pop() ?? "";
-        for (const event of events) {
-          if (!event.startsWith("data: ")) continue;
-          const payload = JSON.parse(event.slice(6));
-          if (payload.type === "text" && payload.content) {
-            assistant += payload.content;
-            setDraft(assistant);
-          } else if (payload.type === "error") {
-            throw new Error(payload.content ?? "Error");
-          }
-        }
-      }
+      const result = await readChatStream(res, { onText: (full) => { assistant = full; setDraft(full); } });
+      if (result.error) throw new Error(result.error);
 
       if (!assistant) throw new Error("Empty response");
 

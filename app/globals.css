@@ -177,3 +177,28 @@
       "opsz" 24;
   }
 }
+
+/* Chat: code highlighting (rehype-highlight / highlight.js classes) in the
+   palette's colours, and the gold streaming caret. */
+.markdown .hljs-keyword, .markdown .hljs-built_in, .markdown .hljs-selector-tag, .markdown .hljs-type { color: var(--color-gold-text); font-weight: 500; }
+.markdown .hljs-string, .markdown .hljs-attr, .markdown .hljs-template-tag, .markdown .hljs-regexp { color: var(--color-success); }
+.markdown .hljs-number, .markdown .hljs-literal, .markdown .hljs-symbol { color: var(--color-danger); }
+.markdown .hljs-comment, .markdown .hljs-quote { color: var(--color-muted); font-style: italic; }
+.markdown .hljs-title, .markdown .hljs-section, .markdown .hljs-function .hljs-title { color: var(--color-ink); font-weight: 600; }
+.markdown .hljs-variable, .markdown .hljs-params, .markdown .hljs-property { color: var(--color-research-teal); }
+
+@keyframes chat-caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+.chat-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 2px;
+  background: var(--color-gold);
+  animation: chat-caret-blink 1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-caret { animation: none; }
+  .chat-motion { transition: none !important; animation: none !important; }
+}

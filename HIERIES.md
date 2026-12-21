@@ -9,6 +9,7 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - NVIDIA NIM (OpenAI-compatible API)
 - Document parsing in-memory only (no storage): unpdf (PDF), mammoth (DOCX); parsed text cached 30 min in `services/ai/document-store.ts` for doc chat
 - Document generation: multiple topics per request, default output Word (.docx) + PDF; chat supports search mode, research-mode saving, and document attachments
+- Chat (Claude-style): saved conversations (`Conversation`/`ChatMessage`), a model picker (one model per chat, switch any time; each reply records its model), Markdown replies (react-markdown + remark-gfm + rehype-highlight, raw HTML skipped)
 
 ## Structure
 - `app/` — routes/pages (thin wiring only)
@@ -19,6 +20,10 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - `services/ai/*` — domain logic (chat streaming, document Q&A/analysis, generation, parsing, in-memory document store)
 - `services/export/*` — markdown → .docx (docx pkg) and → .pdf (pdfkit, Helvetica only)
 - `services/research/*` — topic/message CRUD
+- `services/chat/conversations.ts` — chat history CRUD (owner-scoped)
+- `lib/models.ts` — the chat model catalog (ids, labels, per-model sampling); the one place to change models
+- `components/chat/*` — chat UI (chat-view, message-bubble, markdown, composer, model-picker, history-sheet, empty-state)
+- `hooks/useChatStream.ts` — the single /api/chat SSE reader (chat and research)
 - `types/*.ts` — per-feature types
 - `prisma/schema.prisma` — data model
 
@@ -28,6 +33,8 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - Server-only code (prisma, secrets, services) is never imported from `"use client"` components.
 - kebab-case file names; PascalCase React components; Next.js special files keep names.
 - One Prisma client in `lib/prisma.ts`; one auth client in `lib/auth-client.ts`.
+- `/api/chat` saves chat messages on the server (user message before streaming, reply at the end, partial reply on Stop); `{ messages }` without a conversation is the stateless form Research uses.
+- Routes: `/chat` is a new chat, `/chat/[conversationId]` a saved one; the bottom-bar Chat tab links to the last-opened conversation (localStorage). Next keeps visited routes alive, so the `/chat` view resets itself when shown again.
 
 ## Commands (all via pnpm)
 - `pnpm dev` — dev server
@@ -39,6 +46,7 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 
 ## Env (`.env.local`, gitignored)
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, `NVIDIA_API_KEY`
+Optional: `NVIDIA_MODEL` (default model for document features), `NVIDIA_BASE_URL` (another OpenAI-compatible server, e.g. a local mock for testing).
 Email (SMTP, via nodemailer + React Email): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`.
 Without `SMTP_HOST` in development, emails are printed to the terminal instead of sent.
 Plus optional social OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.

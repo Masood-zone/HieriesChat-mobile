@@ -2,6 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
+
+// The Chat tab reopens the conversation open last (chat-view.tsx keeps it in
+// localStorage and fires this event when it changes).
+const LAST_CONVERSATION_KEY = "hieries.lastConversation";
+const LAST_CONVERSATION_EVENT = "hieries:last-conversation";
+function subscribeLastChat(cb: () => void) {
+  window.addEventListener(LAST_CONVERSATION_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(LAST_CONVERSATION_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+function chatHref() {
+  try {
+    const id = localStorage.getItem(LAST_CONVERSATION_KEY);
+    return id ? `/chat/${id}` : "/chat";
+  } catch {
+    return "/chat";
+  }
+}
 
 const TABS = [
   { href: "/dashboard", label: "Home", icon: "home" },
@@ -18,6 +40,7 @@ function isActive(pathname: string, href: string) {
 
 export function BottomNav() {
   const pathname = usePathname();
+  const lastChat = useSyncExternalStore(subscribeLastChat, chatHref, () => "/chat");
 
   return (
     <nav
@@ -27,10 +50,11 @@ export function BottomNav() {
       <ul className="flex">
         {TABS.map((tab) => {
           const active = isActive(pathname, tab.href);
+          const href = tab.href === "/chat" ? lastChat : tab.href;
           return (
             <li key={tab.href} className="flex-1">
               <Link
-                href={tab.href}
+                href={href}
                 aria-current={active ? "page" : undefined}
                 className={`flex flex-col items-center justify-center gap-0.5 min-h-[52px] py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
                   active ? "text-gold-text" : "text-muted hover:text-ink"
