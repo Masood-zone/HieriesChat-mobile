@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { readChatStream } from "@/hooks/useChatStream";
+import { Markdown } from "@/components/chat/markdown";
 
 type ThreadMessage = {
   id: string;
@@ -158,9 +159,13 @@ export default function ResearchTopicPage() {
                   : "mr-auto bg-research-tint border-transparent"
               }`}
             >
-              <p className="font-body text-body-lg text-ink whitespace-pre-wrap">
-                {m.content}
-              </p>
+              {m.role === "user" ? (
+                <p className="font-body text-body-lg text-ink whitespace-pre-wrap">
+                  {m.content}
+                </p>
+              ) : (
+                <Markdown text={m.content} />
+              )}
             </div>
           </div>
         ))}
@@ -172,9 +177,7 @@ export default function ResearchTopicPage() {
             </p>
             <div className="max-w-[88%] mr-auto rounded-md border border-transparent bg-research-tint p-3">
               {draft ? (
-                <p className="font-body text-body-lg text-ink whitespace-pre-wrap">
-                  {draft}
-                </p>
+                <Markdown text={draft} />
               ) : (
                 <span className="font-body text-body-lg text-muted animate-pulse">
                   …

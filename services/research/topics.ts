@@ -27,22 +27,15 @@ export async function createTopic(
   });
 }
 
+/** Add a message and bump the topic so it sorts to the top of the list. */
 export async function addMessage(
   topicId: string,
   role: "system" | "user" | "assistant",
   content: string,
 ): Promise<Message> {
-  return prisma.message.create({
-    data: { topicId, role, content },
-  });
-}
-
-export async function updateTopicSummary(
-  topicId: string,
-  summary: string,
-): Promise<void> {
-  await prisma.topic.update({
-    where: { id: topicId },
-    data: { summary, updatedAt: new Date() },
-  });
+  const [message] = await prisma.$transaction([
+    prisma.message.create({ data: { topicId, role, content } }),
+    prisma.topic.update({ where: { id: topicId }, data: { updatedAt: new Date() } }),
+  ]);
+  return message;
 }

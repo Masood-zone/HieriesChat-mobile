@@ -53,7 +53,3 @@ export function getDocument(id: string): StoredDocument | null {
   }
   return doc;
 }
-
-export function deleteDocument(id: string): void {
-  store.delete(id);
-}

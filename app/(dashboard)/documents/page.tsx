@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readChatStream } from "@/hooks/useChatStream";
+import { Markdown } from "@/components/chat/markdown";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -83,8 +85,6 @@ export default function DocumentsPage() {
     setMessages([...history, { role: "assistant", content: "" }]);
     setSending(true);
 
-    let assistant = "";
-
     try {
       const res = await fetch("/api/documents/chat", {
         method: "POST",
@@ -96,39 +96,20 @@ export default function DocumentsPage() {
         throw new Error(data.error ?? "Chat failed");
       }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const events = buffer.split("\n\n");
-        buffer = events.pop() ?? "";
-
-        for (const event of events) {
-          if (!event.startsWith("data: ")) continue;
-          const payload = JSON.parse(event.slice(6));
-          if (payload.type === "text" && payload.content) {
-            assistant += payload.content;
-            const snapshot = assistant;
-            setMessages((prev) => {
-              const next = [...prev];
-              const last = next[next.length - 1];
-              if (last && last.role === "assistant") {
-                next[next.length - 1] = { role: "assistant", content: snapshot };
-              }
-              return next;
-            });
-          } else if (payload.type === "error") {
-            throw new Error(payload.content ?? "Error");
-          }
-        }
-      }
-
-      if (!assistant) throw new Error("Empty response");
+      const result = await readChatStream(res, {
+        onText: (full) => {
+          setMessages((prev) => {
+            const next = [...prev];
+            const last = next[next.length - 1];
+            if (last && last.role === "assistant") {
+              next[next.length - 1] = { role: "assistant", content: full };
+            }
+            return next;
+          });
+        },
+      });
+      if (result.error) throw new Error(result.error);
+      if (!result.text) throw new Error("Empty response");
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "Something went wrong.");
       setMessages((prev) => {
@@ -222,9 +203,7 @@ export default function DocumentsPage() {
               <h2 className="font-label text-label-md text-muted uppercase tracking-wider mb-2">
                 AI analysis
               </h2>
-              <div className="text-body-lg text-ink whitespace-pre-wrap">
-                {doc.overview}
-              </div>
+              <Markdown text={doc.overview} />
             </div>
           </div>
 
@@ -252,11 +231,15 @@ export default function DocumentsPage() {
                       : "mr-auto bg-gold-tint border-transparent"
                   }`}
                 >
-                  <p className="font-body text-body-lg text-ink whitespace-pre-wrap">
-                    {m.content || (
-                      <span className="text-muted animate-pulse">…</span>
-                    )}
-                  </p>
+                  {m.role === "user" ? (
+                    <p className="font-body text-body-lg text-ink whitespace-pre-wrap">
+                      {m.content}
+                    </p>
+                  ) : m.content ? (
+                    <Markdown text={m.content} />
+                  ) : (
+                    <span className="text-muted animate-pulse">…</span>
+                  )}
                 </div>
               </div>
             ))}

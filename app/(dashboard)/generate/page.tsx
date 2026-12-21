@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { copyText } from "@/lib/utils";
 
 type Format = "docx" | "pdf" | "md" | "txt";
 
@@ -45,6 +46,7 @@ export default function GeneratePage() {
   const [documents, setDocuments] = useState<GeneratedDocument[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
   const topics = topicsText
     .split("\n")
@@ -234,9 +236,14 @@ export default function GeneratePage() {
                 <button
                   type="button"
                   className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-md border border-border bg-surface text-ink font-label text-label-md hover:bg-sheet transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                  onClick={() => navigator.clipboard.writeText(doc.markdown)}
+                  onClick={async () => {
+                    if (await copyText(doc.markdown)) {
+                      setCopiedIndex(i);
+                      setTimeout(() => setCopiedIndex(null), 1500);
+                    }
+                  }}
                 >
-                  Copy markdown
+                  {copiedIndex === i ? "Copied" : "Copy markdown"}
                 </button>
               </div>
             </>

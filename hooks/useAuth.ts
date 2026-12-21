@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useMutation,
-  useQuery,
-  UseMutationResult,
-  UseQueryResult,
-} from "@tanstack/react-query";
+import { useMutation, UseMutationResult } from "@tanstack/react-query";
 import { z } from "zod";
 import { api } from "@/lib/api";
 
@@ -49,20 +44,6 @@ interface SignUpResponse {
   };
 }
 
-interface SessionData {
-  user: {
-    id: string;
-    name: string | null;
-    email: string;
-    image: string | null;
-  };
-  session: {
-    id: string;
-    token: string;
-    expiresAt: string;
-  } | null;
-}
-
 async function signIn(body: SignInInput): Promise<SignInResponse> {
   const res = await api.post<SignInResponse>("/auth/sign-in/email", body);
   return res.data;
@@ -70,11 +51,6 @@ async function signIn(body: SignInInput): Promise<SignInResponse> {
 
 async function signUp(body: SignUpInput): Promise<SignUpResponse> {
   const res = await api.post<SignUpResponse>("/auth/sign-up/email", body);
-  return res.data;
-}
-
-async function fetchSession(): Promise<SessionData> {
-  const res = await api.get<SessionData>("/auth/get-session");
   return res.data;
 }
 
@@ -97,14 +73,6 @@ export function useSignUp(): UseMutationResult<
 > {
   return useMutation<SignUpResponse, Error, SignUpInput>({
     mutationFn: signUp,
-  });
-}
-
-export function useSession(): UseQueryResult<SessionData | null, Error> {
-  return useQuery<SessionData | null, Error>({
-    queryKey: ["session"],
-    queryFn: fetchSession,
-    staleTime: 0,
   });
 }
 

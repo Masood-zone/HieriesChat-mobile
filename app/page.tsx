@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function LandingPage() {
   return (
-    <main className="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between px-page-margin pt-14 pb-8">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto flex flex-col justify-between px-page-margin pt-14 pb-8">
       <header className="flex-1 flex flex-col items-center justify-center text-center pt-6 pb-8">
         <div
           className="mb-5 flex items-center justify-center"
@@ -69,16 +69,9 @@ export default function LandingPage() {
           Get started
         </Link>
 
-        <div className="flex flex-col items-center text-center gap-gutter-xs">
-          <a
-            href="https://build.nvidia.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center min-h-[44px] px-3 font-label text-label-md text-gold-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded-sm"
-          >
-            Get a free key at build.nvidia.com
-          </a>
-        </div>
+        <p className="text-center font-label text-label-sm text-muted">
+          Powered by NVIDIA NIM — no setup needed.
+        </p>
       </section>
     </main>
   );

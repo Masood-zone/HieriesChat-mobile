@@ -25,7 +25,7 @@ export default function SettingsPage() {
         <div className="rounded-md border border-border bg-surface p-4">
           <h2 className="font-label text-label-md text-muted uppercase tracking-wider mb-3">AI provider</h2>
           <p className="font-body text-body-lg text-muted">
-            HieriesChat uses NVIDIA NIM. Your API key stays on this device in secure storage.
+            HieriesChat runs its AI on NVIDIA NIM, server-side. No API key or setup needed on your end.
           </p>
         </div>
         <button
