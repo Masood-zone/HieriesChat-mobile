@@ -55,6 +55,27 @@ export const UserMessage = memo(function UserMessage({ message }: { message: UiM
           {text}
         </div>
       )}
+      {notes.some((n) => n.notes.startsWith("[")) && (
+        <div className="flex max-w-[85%] flex-col items-end gap-1">
+          {notes.map((n) => {
+            const fallback = n.notes.startsWith("[No visual description");
+            const failed = n.notes.startsWith("[This image could not be read");
+            if (!fallback && !failed) return null;
+            const reason = /^\[(?:No visual description|This image could not be read): ([^.\]]+)/.exec(n.notes)?.[1];
+            return (
+              <p key={n.index} role="status" className={`flex items-start gap-1 rounded-md px-2.5 py-1.5 font-label text-label-sm ${failed ? "bg-danger-tint text-on-danger-tint" : "bg-gold-tint text-gold-text"}`}>
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">{failed ? "visibility_off" : "text_fields"}</span>
+                <span>
+                  {notes.length > 1 ? `Image ${n.index}: ` : ""}
+                  {failed
+                    ? `Couldn't see this image${reason ? ` (${reason})` : ""}. Send it again in a minute.`
+                    : `Only the text in this image was read${reason ? ` (${reason})` : ""}.`}
+                </span>
+              </p>
+            );
+          })}
+        </div>
+      )}
       {notes.length > 0 && (
         <details className="group max-w-[85%] self-end">
           <summary className="ml-auto flex min-h-[44px] w-fit cursor-pointer list-none items-center gap-1 rounded-sm px-2 font-label text-label-sm text-muted hover:bg-sheet hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold [&::-webkit-details-marker]:hidden">

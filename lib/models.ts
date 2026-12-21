@@ -66,6 +66,8 @@ export const MAX_IMAGES = 20;
 export const IMAGE_TARGET_CHARS = 170_000;
 export const IMAGE_MAX_CHARS = 180_000;
 export const THUMB_MAX_CHARS = 14_000;
+/** Text read from one image on the device (OCR), sent as the fallback when NVIDIA can't read it. */
+export const OCR_MAX_CHARS = 8_000;
 
 export function findChatModel(id: string | null | undefined): ChatModel | undefined {
   return CHAT_MODELS.find((m) => m.id === id);

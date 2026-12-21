@@ -8,7 +8,7 @@ import {
   setAutoTitle,
   updateConversation,
 } from "@/services/chat/conversations";
-import { DEFAULT_CHAT_MODEL, IMAGE_MAX_CHARS, MAX_IMAGES, THUMB_MAX_CHARS, findChatModel } from "@/lib/models";
+import { DEFAULT_CHAT_MODEL, IMAGE_MAX_CHARS, MAX_IMAGES, OCR_MAX_CHARS, THUMB_MAX_CHARS, findChatModel } from "@/lib/models";
 import { stripImageNotes, withImageNotes } from "@/lib/image-notes";
 import { MAX_DOCUMENT_CONTEXT_CHARS } from "@/lib/document-search";
 import { readImages } from "@/services/ai/vision";
@@ -34,6 +34,8 @@ const imageSchema = z.object({
     .max(IMAGE_MAX_CHARS, "Image too large: remove it and attach it again."),
   thumbUrl: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(THUMB_MAX_CHARS),
   name: z.string().trim().max(200).default("image"),
+  // Text the browser read from the image (OCR): the fallback when NVIDIA can't read it.
+  ocrText: z.string().max(OCR_MAX_CHARS).optional(),
   width: z.number().int().positive().max(10_000).optional(),
   height: z.number().int().positive().max(10_000).optional(),
 });
@@ -135,8 +137,9 @@ export async function POST(req: Request) {
       // Read the images first: their notes are part of the saved user message.
       const text = body.message?.trim() || (images.length > 1 ? "Explain these images." : "Explain this image.");
       send({ type: "status", content: images.length > 1 ? `Reading ${images.length} images…` : "Reading image…" });
-      const read = await readImages(images, text, req.signal, (done) => {
-        if (images.length > 1 && done < images.length) send({ type: "status", content: `Reading images… ${done} of ${images.length}` });
+      const read = await readImages(images, text, req.signal, (event) => {
+        if ("retrying" in event) send({ type: "status", content: `${event.retrying}, trying again…` });
+        else if (images.length > 1 && event.done < images.length) send({ type: "status", content: `Reading images… ${event.done} of ${images.length}` });
       });
       const content = withImageNotes(text, read.map((r, i) => ({ index: i + 1, name: r.name, notes: r.notes })));
       const attachments: ImageAttachment[] = images.map((img) => ({

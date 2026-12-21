@@ -13,6 +13,7 @@ import { Composer, type ComposerHandle } from "@/components/chat/composer";
 import { EmptyState } from "@/components/chat/empty-state";
 import { CONVERSATIONS_KEY, HistorySheet } from "@/components/chat/history-sheet";
 import { isImageFile, prepareImage, type PreparedImage } from "@/lib/image-compress";
+import { readImageText, within } from "@/lib/image-ocr";
 import { readDocument, type ReadDocument } from "@/lib/document-reader";
 import { passageBudget, selectPassages } from "@/lib/document-search";
 import { MAX_IMAGES } from "@/lib/models";
@@ -20,6 +21,9 @@ import type { ConversationDTO } from "@/types/chat";
 
 export const LAST_CONVERSATION_KEY = "hieries.lastConversation";
 const MODEL_KEY = "hieries.chatModel";
+
+/** An attached image, with the text being read from it on the device (the fallback if NVIDIA can't read it). */
+type AttachedImage = PreparedImage & { ocr: Promise<string> };
 
 const localId = () => `local-${Math.random().toString(36).slice(2)}`;
 /** Fired when the last-opened conversation changes (the Chat tab follows it). */
@@ -63,7 +67,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
   const [progress, setProgress] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [images, setImages] = useState<PreparedImage[]>([]);
+  const [images, setImages] = useState<AttachedImage[]>([]);
 
   const composer = useRef<ComposerHandle>(null);
   const thread = useRef<HTMLDivElement>(null);
@@ -138,7 +142,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     }
   }
 
-  const run = useCallback(async (opts: { text?: string; regenerate?: boolean; images?: PreparedImage[] }) => {
+  const run = useCallback(async (opts: { text?: string; regenerate?: boolean; images?: AttachedImage[] }) => {
     const sentImages = opts.images ?? [];
     const lastUser = [...messages].reverse().find((m) => m.role === "user");
     const question = opts.text || stripImageNotes(lastUser?.content ?? "") || (sentImages.length || lastUser?.images?.length ? "Question about an image" : "");
@@ -159,8 +163,15 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     const body: Record<string, unknown> = conversationId && opts.regenerate
       ? { conversationId, regenerate: true, model }
       : { ...(conversationId ? { conversationId } : {}), message: opts.text ?? (sentImages.length ? "" : question), model };
-    if (sentImages.length && !opts.regenerate)
-      body.images = sentImages.map(({ dataUrl, thumbUrl, name, width, height }) => ({ dataUrl, thumbUrl, name, width, height }));
+    if (sentImages.length && !opts.regenerate) {
+      // The on-device text usually finished while the question was typed; wait a little if not.
+      patchLast((m) => ({ ...m, statusText: "Reading the text in your image…" }));
+      const ocr = await Promise.all(sentImages.map((i) => within(i.ocr, 8_000, "")));
+      patchLast((m) => ({ ...m, statusText: undefined }));
+      body.images = sentImages.map(({ dataUrl, thumbUrl, name, width, height }, i) => ({
+        dataUrl, thumbUrl, name, width, height, ...(ocr[i] ? { ocrText: ocr[i] } : {}),
+      }));
+    }
     if (searchMode) body.mode = "search";
     if (docs.length) {
       // The question picks the passages; a regenerate or image-only message falls back to the last question.
@@ -245,10 +256,13 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     const room = MAX_IMAGES - images.length;
     if (room <= 0) { setUploadError(`Up to ${MAX_IMAGES} images per message.`); return; }
     setUploading(true);
-    const ready: PreparedImage[] = [];
+    const ready: AttachedImage[] = [];
     let error: string | null = files.length > room ? `Up to ${MAX_IMAGES} images per message: added the first ${room}.` : null;
     for (const file of files.slice(0, room)) {
-      try { ready.push(await prepareImage(file)); }
+      try {
+        const img = await prepareImage(file);
+        ready.push({ ...img, ocr: readImageText(img.dataUrl) }); // starts in the background
+      }
       catch (err) { error = err instanceof Error ? err.message : "Could not attach this image."; }
     }
     setImages((prev) => [...prev, ...ready].slice(0, MAX_IMAGES));
