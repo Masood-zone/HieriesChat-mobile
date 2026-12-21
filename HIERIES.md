@@ -7,14 +7,16 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - Next.js 16 App Router + TypeScript + Tailwind CSS v4
 - Better Auth (email/password + Google & GitHub OAuth) + Prisma adapter → PostgreSQL
 - NVIDIA NIM (OpenAI-compatible API)
-- Document parsing in-memory only (no storage): unpdf (PDF), mammoth (DOCX)
+- Document parsing in-memory only (no storage): unpdf (PDF), mammoth (DOCX); parsed text cached 30 min in `services/ai/document-store.ts` for doc chat
+- Document generation: multiple topics per request, default output Word (.docx) + PDF; chat supports search mode, research-mode saving, and document attachments
 
 ## Structure
 - `app/` — routes/pages (thin wiring only)
 - `components/ui/` — UI primitives (button, input, textarea)
 - `components/(auth|dashboard|...)` — feature component shells
 - `lib/` — infra clients (prisma.ts, auth.ts, auth-client.ts, nvidia.ts, utils.ts)
-- `services/ai/*` — domain logic (chat streaming, document Q&A, generation, parsing)
+- `services/ai/*` — domain logic (chat streaming, document Q&A/analysis, generation, parsing, in-memory document store)
+- `services/export/*` — markdown → .docx (docx pkg) and → .pdf (pdfkit, Helvetica only)
 - `services/research/*` — topic/message CRUD
 - `types/*.ts` — per-feature types
 - `prisma/schema.prisma` — data model
