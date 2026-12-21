@@ -28,6 +28,7 @@ model User {
   accounts           Account[]
   topics             Topic[]
   generatedDocuments GeneratedDocument[]
+  conversations      Conversation[]
 }
 
 model Session {
@@ -114,4 +115,32 @@ model GeneratedDocument {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// Chat history: one Conversation per chat thread, its messages in order.
+// `model` on Conversation is the model the next reply uses (switchable any
+// time); `model` on ChatMessage records which model wrote an assistant reply.
+model Conversation {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String        @default("New chat")
+  model     String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant"
+  content        String
+  model          String?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
 }

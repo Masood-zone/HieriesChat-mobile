@@ -8,7 +8,8 @@ import OpenAI from "openai";
 const apiKey = process.env.NVIDIA_API_KEY;
 
 export const nvidia = new OpenAI({
-  baseURL: "https://integrate.api.nvidia.com/v1",
+  // NVIDIA_BASE_URL points at another OpenAI-compatible server (a local mock in tests).
+  baseURL: process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1",
   apiKey: apiKey && apiKey.length > 0 ? apiKey : "missing-nvidia-api-key",
 });
 
