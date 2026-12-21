@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { getDocument } from "@/services/ai/document-store";
 import { streamChatResponse } from "@/services/ai/chat";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -10,7 +11,11 @@ const bodySchema = z.object({
     )
     .min(1),
   model: z.string().optional(),
+  mode: z.enum(["chat", "search"]).optional(),
+  documentId: z.string().optional(),
 });
+
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const session = await auth.api.getSession({ headers: req.headers });
@@ -21,6 +26,18 @@ export async function POST(req: Request) {
   if (!parsed.success)
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
 
+  // Resolve an attached document, if any.
+  let documentText: string | undefined;
+  if (parsed.data.documentId) {
+    const doc = getDocument(parsed.data.documentId);
+    if (!doc || doc.userId !== session.user.id)
+      return NextResponse.json(
+        { error: "Document not found or expired" },
+        { status: 404 },
+      );
+    documentText = doc.text;
+  }
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -28,6 +45,8 @@ export async function POST(req: Request) {
         for await (const chunk of streamChatResponse({
           messages: parsed.data.messages,
           model: parsed.data.model,
+          mode: parsed.data.mode,
+          documentText,
         })) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
         }
