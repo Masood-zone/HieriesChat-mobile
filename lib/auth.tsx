@@ -3,6 +3,11 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { prisma } from "./prisma";
+import { sendEmail } from "./email";
+import VerifyEmail from "@/emails/verify-email";
+import ResetPasswordEmail from "@/emails/reset-password";
+import PasswordChangedEmail from "@/emails/password-changed";
+import WelcomeEmail from "@/emails/welcome";
 
 // Better Auth: sign-up / sign-in (email + password, Google, GitHub), sessions.
 // Its HTTP endpoints live at /api/auth/* (app/api/auth/[...all]/route.ts).
@@ -39,7 +44,41 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendEmail({
+        to: user.email,
+        subject: "Reset your HieriesChat password",
+        react: <ResetPasswordEmail name={user.name} url={url} />,
+      });
+    },
+    onPasswordReset: async ({ user }) => {
+      await sendEmail({
+        to: user.email,
+        subject: "Your HieriesChat password was changed",
+        react: (
+          <PasswordChangedEmail
+            name={user.name}
+            url={`${appUrl()}/dashboard`}
+          />
+        ),
+      });
+    },
   },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    sendOnSignIn: true, // signing in with an unverified email sends a fresh link
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendEmail({
+        to: user.email,
+        subject: "Confirm your email for HieriesChat",
+        react: <VerifyEmail name={user.name} url={url} />,
+      });
+    },
+  },
+
   socialProviders: socialProviders(),
   account: {
     accountLinking: {
@@ -62,6 +101,28 @@ export const auth = betterAuth({
       validateSchema: true,
     },
   },
+  databaseHooks: {
+    user: {
+      create: {
+        // Welcome email after sign-up (any method). Fire-and-forget: a mail
+        // failure must never block account creation.
+        after: async (user) => {
+          try {
+            await sendEmail({
+              to: user.email,
+              subject: "Welcome to HieriesChat",
+              react: (
+                <WelcomeEmail name={user.name} url={`${appUrl()}/dashboard`} />
+              ),
+            });
+          } catch (error) {
+            console.error("[email] welcome email failed:", error);
+          }
+        },
+      },
+    },
+  },
+
   plugins: [nextCookies()], // nextCookies must stay last — required on Next.js App Router
 });
 

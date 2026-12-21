@@ -14,7 +14,8 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - `app/` — routes/pages (thin wiring only)
 - `components/ui/` — UI primitives (button, input, textarea)
 - `components/(auth|dashboard|...)` — feature component shells
-- `lib/` — infra clients (prisma.ts, auth.ts, auth-client.ts, nvidia.ts, utils.ts)
+- `lib/` — infra clients (prisma.ts, auth.tsx, auth-client.ts, nvidia.ts, email.tsx, utils.ts)
+- `emails/` — React Email templates (verify, reset, password-changed, welcome); preview with `pnpm email:dev`
 - `services/ai/*` — domain logic (chat streaming, document Q&A/analysis, generation, parsing, in-memory document store)
 - `services/export/*` — markdown → .docx (docx pkg) and → .pdf (pdfkit, Helvetica only)
 - `services/research/*` — topic/message CRUD
@@ -32,11 +33,14 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - `pnpm dev` — dev server
 - `pnpm build` — production build + type-check
 - `pnpm lint` — ESLint
+- `pnpm email:dev` — React Email preview server (port 3002)
 - `pnpm dlx prisma generate` — regenerate Prisma client
 - `pnpm dlx prisma migrate dev --name <name>` — run a migration
 
 ## Env (`.env.local`, gitignored)
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, `NVIDIA_API_KEY`
+Email (SMTP, via nodemailer + React Email): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`.
+Without `SMTP_HOST` in development, emails are printed to the terminal instead of sent.
 Plus optional social OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
 Providers are only registered when both keys are set (`lib/auth.ts` follows HieriesVault's pattern, incl. `nextCookies()`
 plugin and account linking via `trustedProviders`). OAuth callback URLs must be registered in each provider console:
