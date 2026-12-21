@@ -2,11 +2,14 @@ import { nvidia, DEFAULT_MODEL } from "@/lib/nvidia";
 
 export type GenerateDocumentOptions = {
   topic: string;
-  format: "md" | "txt";
   model?: string;
 };
 
-export async function generateDocument(
+/**
+ * Generates the markdown content for a single professional document.
+ * Export/format conversion (docx, pdf, txt) happens in services/export.
+ */
+export async function generateDocumentContent(
   options: GenerateDocumentOptions,
 ): Promise<string> {
   const completion = await nvidia.chat.completions.create({
@@ -17,13 +20,16 @@ export async function generateDocument(
       {
         role: "system",
         content:
-          "You generate clean, well-structured documents in plain text/markdown. " +
-          "No hype, no exclamation marks, no filler intro like 'Here is your document'. " +
-          "Return only the document content.",
+          "You generate professional, well-structured documents in markdown. " +
+          "Start with a single '# ' title heading, then use '## ' section headings, " +
+          "short paragraphs, and '- ' bullet lists where they aid clarity. " +
+          "Tone: professional, precise, no hype, no exclamation marks, no filler " +
+          "intro like 'Here is your document'. Return only the document content, " +
+          "starting with the title heading.",
       },
       {
         role: "user",
-        content: `Write a ${options.format.toUpperCase()} document about: ${options.topic}`,
+        content: `Write a professional document about: ${options.topic}`,
       },
     ],
   });
