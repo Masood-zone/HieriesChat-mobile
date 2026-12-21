@@ -12,8 +12,10 @@ export const nvidia = new OpenAI({
   apiKey: apiKey && apiKey.length > 0 ? apiKey : "missing-nvidia-api-key",
 });
 
-// "nvidia/nemotron-4-340b-instruct" was retired from the NVIDIA NIM catalog.
+// Retired models (do not use — the API returns 410 Gone):
+//   "nvidia/nemotron-4-340b-instruct", "meta/llama-3.1-8b-instruct" (EOL 2026-08-26)
 // Override with NVIDIA_MODEL in the environment if you want a different model.
+// Run `GET https://integrate.api.nvidia.com/v1/models` to list what your key can access.
 export type NVIDIAModel = string;
 export const DEFAULT_MODEL: NVIDIAModel =
-  process.env.NVIDIA_MODEL ?? "meta/llama-3.1-8b-instruct";
+  process.env.NVIDIA_MODEL ?? "qwen/qwen4-35b-a3b";
