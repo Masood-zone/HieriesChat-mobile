@@ -36,6 +36,30 @@ export async function signUpWithEmailAndPassword(body: {
   return authRequest("/sign-up/email", body);
 }
 
+// Better Auth has no GET /sign-in/:provider route — social sign-in is
+// POST /sign-in/social, which returns { url, redirect: true }. The caller
+// navigates the browser to `url` to start the OAuth flow.
+export async function getSocialSignInUrl(provider: "google" | "github"): Promise<{
+  ok: boolean;
+  url?: string;
+  error?: string;
+}> {
+  const res = await fetch(`${baseURL}/api/auth/sign-in/social`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      provider,
+      callbackURL: `${window.location.origin}/dashboard`,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || typeof data?.url !== "string") {
+    return { ok: false, error: data?.error ?? "Could not start sign-in" };
+  }
+  return { ok: true, url: data.url };
+}
+
 export async function signOut() {
   await fetch(`${baseURL}/api/auth/sign-out`, {
     method: "POST",
@@ -43,14 +67,29 @@ export async function signOut() {
   });
 }
 
-export async function getSession() {
-  const res = await fetch(`${baseURL}/api/auth/get-session`, {
-    method: "GET",
-    credentials: "include",
-  });
-  if (!res.ok) return { data: null };
-  const json = await res.json();
-  return { data: json.session ?? json };
+export async function getSession(): Promise<{ data: SessionData | null }> {
+  try {
+    const res = await fetch(`${baseURL}/api/auth/get-session`, {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!res.ok) return { data: null };
+    // Better Auth returns { session, user } when signed in — or plain null
+    // (with status 200) when signed out. Never trust the shape blindly.
+    const json = await res.json().catch(() => null);
+    if (
+      !json ||
+      typeof json !== "object" ||
+      !("user" in json) ||
+      !json.user ||
+      typeof json.user !== "object"
+    ) {
+      return { data: null };
+    }
+    return { data: json as SessionData };
+  } catch {
+    return { data: null };
+  }
 }
 
 export interface SessionData {

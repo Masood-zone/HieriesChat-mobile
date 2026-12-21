@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
 import { useSignUp, signUpSchema, type SignUpInput } from "@/hooks/useAuth";
+import { SocialButtons } from "@/components/auth/social-buttons";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -119,6 +119,8 @@ export default function RegisterPage() {
             Create account
           </button>
         </form>
+
+        <SocialButtons />
 
         <p className="font-label text-label-sm text-muted text-center">
           Already have an account?{" "}
