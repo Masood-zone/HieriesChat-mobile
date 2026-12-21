@@ -26,6 +26,11 @@
 
 # debug
 npm-debug.log*
+dev-server.out
+dev-server.err
+
+# editor
+.vscode/
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*

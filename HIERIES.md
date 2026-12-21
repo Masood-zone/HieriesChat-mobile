@@ -36,6 +36,9 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 ## Env (`.env.local`, gitignored)
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, `NVIDIA_API_KEY`
 Plus optional social OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.
+Providers are only registered when both keys are set (`lib/auth.ts` follows HieriesVault's pattern, incl. `nextCookies()`
+plugin and account linking via `trustedProviders`). OAuth callback URLs must be registered in each provider console:
+`<BETTER_AUTH_URL>/api/auth/callback/google` and `.../callback/github`; after sign-in users land on `/dashboard`.
 
 ## Design
 Applied from `Downloads/Telegram Desktop/stitch_heireischat_mobile_ai/stitch_heireischat_mobile_ai/heireischat_design_system.md`
