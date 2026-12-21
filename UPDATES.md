@@ -1,5 +1,34 @@
 # Updates
 
+## v0.4.0 — Any number of documents, no file size limit, 20 images (2026-12-21)
+
+### Changed
+- Documents are now read on the device, in memory, instead of being uploaded: no server storage, and no upload size limit (only what the device can hold). The "up to 20 MB" label is gone; the Documents page shows the file's size and word count
+- Chat accepts any number of documents (PDF, DOCX and text formats: TXT, MD, CSV, JSON, HTML, code…) and up to 20 images per message (was 4); images are read four at a time with "Reading images… n of 20" progress
+- The AI now sees the passages relevant to each question from anywhere in a long document, not just its first 12 000 characters
+
+### Removed
+- `services/ai/document-store.ts` (server memory cache, unreliable across serverless instances) and `services/ai/document-parse.ts`; `/api/documents/analyze` and `/api/documents/chat` take JSON excerpts instead of a file / documentId
+
+### Verified
+- Lint, type-check and `next build` pass
+- Browser test at 390×844 with a mock NIM: a 24 MB text file, a 60-page PDF and a DOCX read on the device in under 1 s; a fact buried deep in the 24 MB file reached the model; 22 images attached → 20 kept, read with at most 4 in flight, request 3.1 MB; Documents page analysed the 24 MB file and answered from the right passage
+
+## v0.3.0 — Images in chat (2026-12-21)
+
+### Added
+- Attach up to 4 photos or images per message (camera or gallery), with thumbnails in the composer and the thread; send an image with no text and it is explained
+- Image understanding on every model: a vision model reads each image into study notes (transcription, LaTeX equations, diagrams, charts, tables), saved with the message; "What the AI saw" shows them
+- "Reading image…" progress while images are read; "Sees images" tag in the model picker
+- `ChatMessage.attachments` (thumbnails only), migration `20261221160000_chat_message_attachments`; optional `NVIDIA_VISION_MODEL`
+
+### Fixed
+- NVIDIA NIM image upload failures: images are shrunk in the browser under NIM's ~180 KB inline limit (no NVCF asset upload), sent as JPEG data URLs, one image per request; history and Regenerate reuse the saved notes instead of re-uploading
+
+### Verified
+- `pnpm lint`, type-check and `next build` pass
+- End-to-end at 390×844 against a mock NIM: a 33 MB 4000×3000 PNG left the browser as a ~146 KB JPEG; every request carried at most one image ≤ 180 KB; reload keeps thumbnails and notes; Regenerate and a text-only follow-up send no image; an oversized image gets a 400
+
 ## v0.2.0 — Consistency & polish pass (2026-12-21)
 
 ### Fixed

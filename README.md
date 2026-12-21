@@ -7,7 +7,7 @@ A Vercel-hosted web platform for learners: research topics, AI help, document up
 - Next.js 16 App Router + TypeScript + Tailwind CSS v4
 - Better Auth (email/password) + Prisma adapter → PostgreSQL
 - NVIDIA NIM (OpenAI-compatible API) for streaming AI chat
-- Document parsing in-memory only: `unpdf` (PDF), `mammoth` (DOCX)
+- Documents read in the browser, in memory (no upload, no size limit): `unpdf` (PDF), `mammoth` (DOCX), text files; only the passages relevant to each question go to the AI
 
 ## Getting started
 
@@ -46,7 +46,7 @@ See `.env.example`. Required:
 app/               # Next.js App Router pages + route handlers
 components/ui/     # shadcn-style primitives (button, input, textarea)
 lib/               # prisma, auth, auth-client, nvidia, utils
-services/ai/       # chat streaming, document Q&A, generation, parsing
+services/ai/       # chat streaming, image reading, document Q&A, generation
 services/research/ # topic & message CRUD
 types/             # per-feature TypeScript types
 prisma/            # schema.prisma

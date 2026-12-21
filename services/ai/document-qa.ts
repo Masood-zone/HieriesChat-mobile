@@ -1,18 +1,24 @@
 import { nvidia, DEFAULT_MODEL } from "@/lib/nvidia";
 import { truncateText } from "@/lib/utils";
+import { MAX_DOCUMENT_CONTEXT_CHARS } from "@/lib/document-search";
 import type { StreamingChunk } from "@/types/chat";
 
-// Safe in-memory context budget for document text.
-const CONTEXT_BUDGET = 12000;
+// Documents are read in the browser (lib/document-reader.ts); these functions
+// get only an excerpt: a spread of the whole document for the analysis, and the
+// passages relevant to the question for chat (lib/document-search.ts).
 
 export type AnalyzeDocumentOptions = {
-  documentText: string;
+  /** Start of the document plus samples from throughout it. */
+  excerpt: string;
   fileName: string;
+  wordCount?: number;
   model?: string;
 };
 
 export type DocumentChatOptions = {
-  documentText: string;
+  fileName: string;
+  /** The passages relevant to the latest question. */
+  excerpt: string;
   messages: { role: "user" | "assistant"; content: string }[];
   model?: string;
   /** Stops the upstream request (the user stopped or closed the page). */
@@ -20,13 +26,14 @@ export type DocumentChatOptions = {
 };
 
 /**
- * One-shot analysis of an uploaded document: what it is, what it covers,
+ * One-shot analysis of a document: what it is, what it covers,
  * and how the reader can make use of it.
  */
 export async function analyzeDocument(
   options: AnalyzeDocumentOptions,
 ): Promise<string> {
-  const context = truncateText(options.documentText, CONTEXT_BUDGET);
+  const context = truncateText(options.excerpt, MAX_DOCUMENT_CONTEXT_CHARS);
+  const size = options.wordCount ? ` (${options.wordCount.toLocaleString("en")} words in total)` : "";
 
   const completion = await nvidia.chat.completions.create({
     model: options.model ?? DEFAULT_MODEL,
@@ -36,9 +43,10 @@ export async function analyzeDocument(
       {
         role: "system",
         content:
-          "You analyze uploaded documents for the user. Given the document text, " +
-          "produce a practical analysis with these parts, using short markdown " +
-          "headings: " +
+          "You analyze documents for the user. Given the document text (for a " +
+          "long document: its start plus samples from throughout, with […] " +
+          "marking skipped text), produce a practical analysis with these parts, " +
+          "using short markdown headings: " +
           "1) **What this is** — document type, subject, intended audience. " +
           "2) **Key points** — the main arguments, data or structure, as a concise list. " +
           "3) **How to use it** — concrete ways the reader can act on or apply the document. " +
@@ -47,7 +55,7 @@ export async function analyzeDocument(
       },
       {
         role: "user",
-        content: `File name: ${options.fileName}\n\nDocument text:\n---\n${context}\n---`,
+        content: `File name: ${options.fileName}${size}\n\nDocument text:\n---\n${context}\n---`,
       },
     ],
   });
@@ -59,14 +67,14 @@ export async function analyzeDocument(
 }
 
 /**
- * Streaming chat about an uploaded document. The document text is provided
- * as system context; the conversation history drives the reply.
+ * Streaming chat about a document. The relevant passages are provided as
+ * context; the conversation history drives the reply.
  */
 export async function* streamDocumentChat(
   options: DocumentChatOptions,
 ): AsyncGenerator<StreamingChunk> {
   try {
-    const context = truncateText(options.documentText, CONTEXT_BUDGET);
+    const context = truncateText(options.excerpt, MAX_DOCUMENT_CONTEXT_CHARS);
 
     const completion = await nvidia.chat.completions.create(
       {
@@ -77,16 +85,17 @@ export async function* streamDocumentChat(
           {
             role: "system",
             content:
-              "You are helping the user understand an uploaded document. Answer " +
+              "You are helping the user understand a document. Answer " +
               "their questions using the document as primary context: explain what " +
               "it says, summarize sections, and suggest how to use or act on the " +
-              "information. Quote short passages when helpful. If the answer is not " +
-              "in the document, say so plainly and mark any general-knowledge " +
-              "additions as such. Be concise and matter-of-fact.",
+              "information. Quote short passages when helpful. You are given the " +
+              "passages most relevant to the latest question ([…] marks skipped " +
+              "text). If the answer is not in them, say so plainly and mark any " +
+              "general-knowledge additions as such. Be concise and matter-of-fact.",
           },
           {
             role: "user",
-            content: `Document text:\n---\n${context}\n---`,
+            content: `Document: ${options.fileName}\n\nRelevant passages:\n---\n${context}\n---`,
           },
           ...options.messages.map((m) => ({
             role: m.role as "user" | "assistant",

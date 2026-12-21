@@ -1,11 +1,13 @@
 import { auth } from "@/lib/auth";
-import { getDocument } from "@/services/ai/document-store";
 import { streamDocumentChat } from "@/services/ai/document-qa";
+import { MAX_DOCUMENT_CONTEXT_CHARS } from "@/lib/document-search";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+// The browser holds the document and sends the passages relevant to the latest question.
 const bodySchema = z.object({
-  documentId: z.string().min(1),
+  fileName: z.string().trim().min(1).max(300),
+  excerpt: z.string().min(1).max(MAX_DOCUMENT_CONTEXT_CHARS),
   messages: z
     .array(
       z.object({ role: z.enum(["user", "assistant"]), content: z.string() }),
@@ -25,19 +27,13 @@ export async function POST(req: Request) {
   if (!parsed.success)
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
 
-  const doc = getDocument(parsed.data.documentId);
-  if (!doc || doc.userId !== session.user.id)
-    return NextResponse.json(
-      { error: "Document not found or expired" },
-      { status: 404 },
-    );
-
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       try {
         for await (const chunk of streamDocumentChat({
-          documentText: doc.text,
+          fileName: parsed.data.fileName,
+          excerpt: parsed.data.excerpt,
           messages: parsed.data.messages,
           signal: req.signal,
         })) {

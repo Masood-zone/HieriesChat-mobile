@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import type { Conversation, ConversationSummary, ChatRole } from "@/types/chat";
+import { stripImageNotes } from "@/lib/image-notes";
+import type { Conversation, ConversationSummary, ChatRole, ImageAttachment } from "@/types/chat";
 
 // Every query is scoped to the owner: another user's id behaves like a missing one.
 
@@ -12,7 +13,7 @@ export async function listConversations(userId: string): Promise<ConversationSum
   });
   return rows.map(({ messages, ...c }) => ({
     ...c,
-    preview: messages[0]?.content.slice(0, 140) ?? "",
+    preview: messages[0] ? (stripImageNotes(messages[0].content) || "Image").slice(0, 140) : "",
   }));
 }
 
@@ -54,9 +55,12 @@ export async function addChatMessage(
   role: ChatRole,
   content: string,
   model?: string,
+  attachments?: ImageAttachment[],
 ) {
   const [message] = await prisma.$transaction([
-    prisma.chatMessage.create({ data: { conversationId, role, content, model: model ?? null } }),
+    prisma.chatMessage.create({
+      data: { conversationId, role, content, model: model ?? null, ...(attachments?.length ? { attachments } : {}) },
+    }),
     prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }),
   ]);
   return message;

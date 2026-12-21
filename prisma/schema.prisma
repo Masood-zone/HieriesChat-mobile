@@ -140,6 +140,8 @@ model ChatMessage {
   role           String // "user" | "assistant"
   content        String
   model          String?
+  /// Images on a user message: [{ kind: "image", name, thumbUrl, width, height }]. Thumbnails only.
+  attachments    Json?
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
