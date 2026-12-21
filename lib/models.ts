@@ -52,8 +52,12 @@ export const DEFAULT_CHAT_MODEL = CHAT_MODELS[0].id;
 /** Reads attached images into notes for every chat model. Server override: NVIDIA_VISION_MODEL. */
 export const DEFAULT_VISION_MODEL = CHAT_MODELS.find((m) => m.vision)!.id;
 
-/** Images per message: each is read in its own request (many NIM vision models take only one). */
-export const MAX_IMAGES = 4;
+/**
+ * Images per message: each is read in its own request (many NIM vision models
+ * take only one). 20 keeps NVIDIA usage in check and the request under Vercel's
+ * 4.5 MB body limit (20 × (170 KB image + 14 KB thumbnail) ≈ 3.7 MB).
+ */
+export const MAX_IMAGES = 20;
 /**
  * NIM's hosted API rejects inline base64 images over ~180 KB (it then wants a
  * separate NVCF asset upload). Images are shrunk in the browser to stay under
@@ -61,7 +65,7 @@ export const MAX_IMAGES = 4;
  */
 export const IMAGE_TARGET_CHARS = 170_000;
 export const IMAGE_MAX_CHARS = 180_000;
-export const THUMB_MAX_CHARS = 30_000;
+export const THUMB_MAX_CHARS = 14_000;
 
 export function findChatModel(id: string | null | undefined): ChatModel | undefined {
   return CHAT_MODELS.find((m) => m.id === id);

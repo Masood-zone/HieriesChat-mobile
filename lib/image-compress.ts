@@ -17,7 +17,7 @@ export type PreparedImage = {
 
 const MAX_EDGE = 1600;
 const MIN_EDGE = 480;
-const THUMB_EDGE = 320;
+const THUMB_EDGE = 240;
 
 async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
   try {
@@ -82,7 +82,7 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
     const srcH = "naturalHeight" in source ? source.naturalHeight : source.height;
     if (!srcW || !srcH) throw new Error("This image looks empty.");
     const main = fit(source, srcW, srcH, MAX_EDGE, MIN_EDGE, IMAGE_TARGET_CHARS);
-    const thumb = fit(source, srcW, srcH, THUMB_EDGE, 96, THUMB_MAX_CHARS - 2000);
+    const thumb = fit(source, srcW, srcH, THUMB_EDGE, 96, THUMB_MAX_CHARS - 1000);
     return { name: file.name || "image", dataUrl: main.dataUrl, thumbUrl: thumb.dataUrl, width: main.w, height: main.h };
   } finally {
     if ("close" in source) source.close();

@@ -13,13 +13,13 @@ import { Composer, type ComposerHandle } from "@/components/chat/composer";
 import { EmptyState } from "@/components/chat/empty-state";
 import { CONVERSATIONS_KEY, HistorySheet } from "@/components/chat/history-sheet";
 import { isImageFile, prepareImage, type PreparedImage } from "@/lib/image-compress";
+import { readDocument, type ReadDocument } from "@/lib/document-reader";
+import { passageBudget, selectPassages } from "@/lib/document-search";
 import { MAX_IMAGES } from "@/lib/models";
 import type { ConversationDTO } from "@/types/chat";
 
 export const LAST_CONVERSATION_KEY = "hieries.lastConversation";
 const MODEL_KEY = "hieries.chatModel";
-
-type Attachment = { documentId: string; fileName: string };
 
 const localId = () => `local-${Math.random().toString(36).slice(2)}`;
 /** Fired when the last-opened conversation changes (the Chat tab follows it). */
@@ -58,7 +58,9 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
 
   const [searchMode, setSearchMode] = useState(false);
   const [researchMode, setResearchMode] = useState(false);
-  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  // Documents stay on this device, in memory; each message sends only the passages it needs.
+  const [docs, setDocs] = useState<ReadDocument[]>([]);
+  const [progress, setProgress] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [images, setImages] = useState<PreparedImage[]>([]);
@@ -160,7 +162,11 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     if (sentImages.length && !opts.regenerate)
       body.images = sentImages.map(({ dataUrl, thumbUrl, name, width, height }) => ({ dataUrl, thumbUrl, name, width, height }));
     if (searchMode) body.mode = "search";
-    if (attachment) body.documentId = attachment.documentId;
+    if (docs.length) {
+      // The question picks the passages; a regenerate or image-only message falls back to the last question.
+      const query = [opts.text, stripImageNotes(lastUser?.content ?? "")].filter(Boolean).join(" ");
+      body.documents = selectPassages(docs, query, passageBudget(findChatModel(model)?.context));
+    }
 
     // Batch screen updates to one per frame while tokens stream in.
     let pending: string | null = null;
@@ -207,7 +213,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     if (researchMode && result.text && !result.error && !result.aborted) await saveToResearch(question, result.text);
     composer.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, conversationId, model, searchMode, attachment, researchMode, send, queryClient]);
+  }, [messages, conversationId, model, searchMode, docs, researchMode, send, queryClient]);
 
   const onSend = () => {
     const text = input.trim();
@@ -226,15 +232,16 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     if (conversationId) api.patch(`/chat/conversations/${conversationId}`, { model: id }).catch(() => { /* sent again with the next message */ });
   };
 
-  /** Images are shrunk here and sent with the next message; a document goes to the document reader. */
+  /** Images are shrunk here and sent with the next message; documents are read here, in memory. */
   async function attach(files: File[]) {
+    setUploadError(null);
     const pictures = files.filter(isImageFile);
-    if (pictures.length) return attachImages(pictures);
-    if (files[0]) return attachDocument(files[0]);
+    const documents = files.filter((f) => !isImageFile(f));
+    if (pictures.length) await attachImages(pictures);
+    if (documents.length) await attachDocuments(documents);
   }
 
   async function attachImages(files: File[]) {
-    setUploadError(null);
     const room = MAX_IMAGES - images.length;
     if (room <= 0) { setUploadError(`Up to ${MAX_IMAGES} images per message.`); return; }
     setUploading(true);
@@ -245,26 +252,29 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
       catch (err) { error = err instanceof Error ? err.message : "Could not attach this image."; }
     }
     setImages((prev) => [...prev, ...ready].slice(0, MAX_IMAGES));
-    setUploadError(error);
+    if (error) setUploadError(error);
     setUploading(false);
     composer.current?.focus();
   }
 
-  async function attachDocument(file: File) {
+  /** Any number of documents, of any size the device can hold: read one at a time, never uploaded. */
+  async function attachDocuments(files: File[]) {
     setUploading(true);
-    setUploadError(null);
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/documents/analyze", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Upload failed");
-      setAttachment({ documentId: data.documentId, fileName: data.fileName });
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Could not attach this file.");
-    } finally {
-      setUploading(false);
+    const errors: string[] = [];
+    for (const [n, file] of files.entries()) {
+      const label = files.length > 1 ? `Reading ${file.name} (${n + 1} of ${files.length})` : `Reading ${file.name}`;
+      setProgress(label);
+      try {
+        const doc = await readDocument(file, (p) => setProgress(`${label} · ${Math.round(p * 100)}%`));
+        setDocs((prev) => [...prev, doc]);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : `Couldn't read ${file.name}.`);
+      }
     }
+    setProgress(null);
+    if (errors.length) setUploadError(errors.join(" "));
+    setUploading(false);
+    composer.current?.focus();
   }
 
   /** Back to an empty new chat, in this view. */
@@ -273,7 +283,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     setTitle("New chat");
     setMessages([]);
     setInput("");
-    setAttachment(null);
+    setDocs([]);
     setImages([]);
     setLoadError(null);
     atBottom.current = true;
@@ -375,8 +385,9 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
           onSearchMode={setSearchMode}
           researchMode={researchMode}
           onResearchMode={setResearchMode}
-          attachment={attachment}
-          onRemoveAttachment={() => setAttachment(null)}
+          documents={docs}
+          onRemoveDocument={(id) => setDocs((prev) => prev.filter((d) => d.id !== id))}
+          progress={progress}
           onAttach={attach}
           images={images}
           onRemoveImage={(i) => setImages((prev) => prev.filter((_, j) => j !== i))}

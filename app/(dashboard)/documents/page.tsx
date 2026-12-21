@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readChatStream } from "@/hooks/useChatStream";
 import { Markdown } from "@/components/chat/markdown";
+import { DOCUMENT_ACCEPT, formatBytes, readDocument, type ReadDocument } from "@/lib/document-reader";
+import { overviewExcerpt, passageBudget, selectPassages } from "@/lib/document-search";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
+// The document is read on this device and kept in memory: nothing is uploaded.
+// The analysis gets a spread of the text, and each question only the passages it needs.
 type AnalyzeResult = {
-  documentId: string;
+  doc: ReadDocument;
   format: string;
   fileName: string;
   wordCount: number;
@@ -18,6 +22,7 @@ export default function DocumentsPage() {
   const [doc, setDoc] = useState<AnalyzeResult | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const messagesRef = useRef<ChatMessage[]>([]);
@@ -48,19 +53,22 @@ export default function DocumentsPage() {
     setChatError(null);
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
+      setProgress("Reading…");
+      const read = await readDocument(file, (p) => setProgress(`Reading… ${Math.round(p * 100)}%`));
+      setProgress("Analyzing…");
       const res = await fetch("/api/documents/analyze", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fileName: read.name, excerpt: overviewExcerpt(read.text, 16_000), wordCount: read.words }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Upload failed");
-      setDoc(data as AnalyzeResult);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "Analysis failed");
+      setDoc({ doc: read, format: read.format, fileName: read.name, wordCount: read.words, overview: data.overview });
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Failed to analyze");
     } finally {
       setUploading(false);
+      setProgress(null);
     }
   }
 
@@ -89,7 +97,11 @@ export default function DocumentsPage() {
       const res = await fetch("/api/documents/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId: doc.documentId, messages: history }),
+        body: JSON.stringify({
+          fileName: doc.fileName,
+          excerpt: selectPassages([doc.doc], userText, passageBudget())[0]?.excerpt ?? overviewExcerpt(doc.doc.text, 16_000),
+          messages: history,
+        }),
       });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
@@ -158,16 +170,16 @@ export default function DocumentsPage() {
                 {uploading ? "progress_activity" : "upload_file"}
               </span>
               <span className="font-label text-label-lg">
-                {uploading ? "Analyzing…" : "Choose a document"}
+                {uploading ? progress ?? "Analyzing…" : "Choose a document"}
               </span>
               <span className="font-body text-body-md text-muted">
-                PDF, DOCX or TXT — up to 20 MB
+                PDF, DOCX or text. Read on your device, any size
               </span>
             </button>
             <input
               ref={inputRef}
               type="file"
-              accept=".pdf,.docx,.txt"
+              accept={DOCUMENT_ACCEPT}
               className="hidden"
               onChange={handleFile}
             />
@@ -195,7 +207,7 @@ export default function DocumentsPage() {
               <div className="min-w-0">
                 <p className="font-label text-label-md text-ink truncate">{doc.fileName}</p>
                 <p className="font-mono text-mono-sm text-muted uppercase">
-                  {doc.format} · {doc.wordCount.toLocaleString()} words
+                  {doc.format} · {formatBytes(doc.doc.size)} · {doc.wordCount.toLocaleString()} words
                 </p>
               </div>
             </div>

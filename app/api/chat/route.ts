@@ -1,5 +1,4 @@
 import { auth } from "@/lib/auth";
-import { getDocument } from "@/services/ai/document-store";
 import { fallbackTitle, generateTitle, streamChatResponse } from "@/services/ai/chat";
 import {
   addChatMessage,
@@ -11,6 +10,7 @@ import {
 } from "@/services/chat/conversations";
 import { DEFAULT_CHAT_MODEL, IMAGE_MAX_CHARS, MAX_IMAGES, THUMB_MAX_CHARS, findChatModel } from "@/lib/models";
 import { stripImageNotes, withImageNotes } from "@/lib/image-notes";
+import { MAX_DOCUMENT_CONTEXT_CHARS } from "@/lib/document-search";
 import { readImages } from "@/services/ai/vision";
 import type { ChatTurn } from "@/services/ai/chat";
 import type { ImageAttachment, StreamingChunk } from "@/types/chat";
@@ -50,16 +50,24 @@ const bodySchema = z
     regenerate: z.boolean().optional(),
     model: z.string().optional(),
     mode: z.enum(["chat", "search"]).optional(),
-    documentId: z.string().optional(),
+    // Documents are read in the browser; only passages relevant to this message come here.
+    documents: z
+      .array(z.object({ name: z.string().trim().max(300), excerpt: z.string().max(MAX_DOCUMENT_CONTEXT_CHARS) }))
+      .max(200)
+      .optional(),
   })
   .refine((b) => b.messages || b.message || b.images?.length || (b.regenerate && b.conversationId), {
     message: "Send messages, a message, or regenerate with a conversationId.",
+  })
+  .refine((b) => (b.documents ?? []).reduce((n, d) => n + d.excerpt.length, 0) <= MAX_DOCUMENT_CONTEXT_CHARS, {
+    message: "Too much document text in one message.",
   })
   .refine((b) => !b.images?.length || (!b.messages && !b.regenerate), {
     message: "Images can only be sent with a new message in a saved chat.",
   });
 
-export const maxDuration = 60;
+// Reading up to 20 images (four at a time) before the reply can take a while.
+export const maxDuration = 300;
 
 const sse = (chunk: StreamingChunk) => new TextEncoder().encode(`data: ${JSON.stringify(chunk)}\n\n`);
 
@@ -70,9 +78,9 @@ export async function POST(req: Request) {
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    // Image problems get their own message (the user can act on it); anything else is a bad request.
-    const imageIssue = parsed.error.issues.find((i) => i.path[0] === "images");
-    return NextResponse.json({ error: imageIssue ? imageIssue.message : "Invalid body" }, { status: 400 });
+    // Image and size problems get their own message (the user can act on it); anything else is a bad request.
+    const issue = parsed.error.issues.find((i) => i.path[0] === "images" || i.code === "custom");
+    return NextResponse.json({ error: issue ? issue.message : "Invalid body" }, { status: 400 });
   }
   const body = parsed.data;
   const images = body.images ?? [];
@@ -82,20 +90,13 @@ export async function POST(req: Request) {
   if (body.model && !findChatModel(body.model))
     return NextResponse.json({ error: `Unknown model: ${body.model}` }, { status: 400 });
 
-  // Resolve an attached document, if any.
-  let documentText: string | undefined;
-  if (body.documentId) {
-    const doc = getDocument(body.documentId);
-    if (!doc || doc.userId !== userId)
-      return NextResponse.json({ error: "Document not found or expired" }, { status: 404 });
-    documentText = doc.text;
-  }
+  const documents = body.documents?.filter((d) => d.excerpt.trim());
 
   // ── Stateless (history in the request) ──────────────────────────────────────
   if (body.messages && !body.message && !body.regenerate && !images.length) {
     return stream(async (send) => {
       for await (const chunk of streamChatResponse({
-        messages: body.messages!, model: body.model, mode: body.mode, documentText, signal: req.signal,
+        messages: body.messages!, model: body.model, mode: body.mode, documents, signal: req.signal,
       })) send(chunk);
     });
   }
@@ -134,7 +135,9 @@ export async function POST(req: Request) {
       // Read the images first: their notes are part of the saved user message.
       const text = body.message?.trim() || (images.length > 1 ? "Explain these images." : "Explain this image.");
       send({ type: "status", content: images.length > 1 ? `Reading ${images.length} images…` : "Reading image…" });
-      const read = await readImages(images, text, req.signal);
+      const read = await readImages(images, text, req.signal, (done) => {
+        if (images.length > 1 && done < images.length) send({ type: "status", content: `Reading images… ${done} of ${images.length}` });
+      });
       const content = withImageNotes(text, read.map((r, i) => ({ index: i + 1, name: r.name, notes: r.notes })));
       const attachments: ImageAttachment[] = images.map((img) => ({
         kind: "image", name: img.name, thumbUrl: img.thumbUrl, width: img.width, height: img.height,
@@ -156,7 +159,7 @@ export async function POST(req: Request) {
     let failed = false;
     try {
       for await (const chunk of streamChatResponse({
-        messages: history, model, mode: body.mode, documentText, signal: req.signal,
+        messages: history, model, mode: body.mode, documents, signal: req.signal,
       })) {
         if (chunk.type === "text" && chunk.content) reply += chunk.content;
         if (chunk.type === "error") failed = true;

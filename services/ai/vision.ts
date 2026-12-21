@@ -51,20 +51,32 @@ export async function readImage(opts: {
   return notes;
 }
 
-/** Read several images in parallel; a failed one becomes a short note instead of failing the message. */
+/** Reads at a time: NIM rate-limits per key, so a 20-image message is read in waves. */
+const CONCURRENCY = 4;
+
+/** Read several images, a few at a time; a failed one becomes a short note instead of failing the message. */
 export async function readImages(
   images: { dataUrl: string; name: string }[],
   question: string | undefined,
   signal?: AbortSignal,
+  onProgress?: (done: number) => void,
 ): Promise<{ name: string; notes: string; ok: boolean }[]> {
-  return Promise.all(
-    images.map(async (img) => {
+  const results = new Array<{ name: string; notes: string; ok: boolean }>(images.length);
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    while (next < images.length) {
+      const i = next++;
+      const img = images[i];
       try {
-        return { name: img.name, notes: await readImage({ dataUrl: img.dataUrl, question, signal }), ok: true };
+        results[i] = { name: img.name, notes: await readImage({ dataUrl: img.dataUrl, question, signal }), ok: true };
       } catch (e) {
         const reason = e instanceof Error ? e.message.slice(0, 200) : "unknown error";
-        return { name: img.name, notes: `[This image could not be read: ${reason}]`, ok: false };
+        results[i] = { name: img.name, notes: `[This image could not be read: ${reason}]`, ok: false };
       }
-    }),
-  );
+      onProgress?.(++done);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, images.length) }, worker));
+  return results;
 }

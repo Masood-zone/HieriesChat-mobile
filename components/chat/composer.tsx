@@ -3,10 +3,11 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { ModelPicker } from "@/components/chat/model-picker";
 import { MAX_IMAGES } from "@/lib/models";
+import { DOCUMENT_ACCEPT, formatBytes } from "@/lib/document-reader";
 
 export type ComposerHandle = { focus: () => void };
 
-type Attachment = { documentId: string; fileName: string };
+type DocChip = { id: string; name: string; size: number; words: number };
 type ImageChip = { thumbUrl: string; name: string };
 
 const iconButton =
@@ -30,8 +31,10 @@ export const Composer = forwardRef<ComposerHandle, {
   onSearchMode: (v: boolean) => void;
   researchMode: boolean;
   onResearchMode: (v: boolean) => void;
-  attachment: Attachment | null;
-  onRemoveAttachment: () => void;
+  documents: DocChip[];
+  onRemoveDocument: (id: string) => void;
+  /** Reading a document: "Reading notes.pdf · 40%". */
+  progress: string | null;
   onAttach: (files: File[]) => void;
   images: ImageChip[];
   onRemoveImage: (index: number) => void;
@@ -75,17 +78,25 @@ export const Composer = forwardRef<ComposerHandle, {
           ))}
         </ul>
       )}
-      {(props.attachment || props.uploadError || props.searchMode || props.researchMode) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {props.attachment && (
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface py-0.5 pr-0.5 pl-2.5">
+      {(props.documents.length > 0 || props.progress || props.uploadError || props.searchMode || props.researchMode) && (
+        <div className="flex max-h-[112px] flex-wrap items-center gap-1.5 overflow-y-auto py-0.5">
+          {props.documents.length > 2 && (
+            <span className="w-full font-label text-label-sm text-muted">
+              {props.documents.length} documents · {formatBytes(props.documents.reduce((n, d) => n + d.size, 0))}, read on this device
+            </span>
+          )}
+          {props.documents.map((d) => (
+            <span key={d.id} title={`${d.name} · ${formatBytes(d.size)} · ${d.words.toLocaleString()} words`} className="inline-flex h-8 max-w-full items-center gap-1 rounded-full border border-border bg-surface pl-2">
               <span className="material-symbols-outlined text-[16px] text-gold-text" aria-hidden="true">description</span>
-              <span className="max-w-[180px] truncate font-label text-label-sm text-ink">{props.attachment.fileName}</span>
-              <button type="button" aria-label={`Remove ${props.attachment.fileName}`} onClick={props.onRemoveAttachment} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-sheet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+              <span className="max-w-[112px] truncate font-label text-label-sm text-ink">{d.name}</span>
+              <span className="sr-only">{formatBytes(d.size)}</span>
+              {/* 44px touch target, drawn inside the 32px chip */}
+              <button type="button" aria-label={`Remove ${d.name}`} onClick={() => props.onRemoveDocument(d.id)} className="-my-1.5 inline-flex h-11 w-9 items-center justify-center rounded-full text-muted hover:bg-sheet focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
               </button>
             </span>
-          )}
+          ))}
+          {props.progress && <p className="w-full font-label text-label-sm text-muted" role="status">{props.progress}</p>}
           {props.searchMode && <span className="rounded-full bg-gold-tint px-2.5 py-1 font-label text-label-sm text-gold-text">Search mode</span>}
           {props.researchMode && <span className="rounded-full bg-research-tint px-2.5 py-1 font-label text-label-sm text-on-research-tint">Saving to Research</span>}
           {props.uploadError && <p className="w-full font-label text-label-sm text-danger" role="alert">{props.uploadError}</p>}
@@ -110,10 +121,10 @@ export const Composer = forwardRef<ComposerHandle, {
           className="block max-h-[164px] min-h-[44px] w-full resize-none border-0 bg-transparent px-2 py-2.5 font-body text-body-lg text-ink placeholder:text-faint focus:outline-none focus:ring-0"
         />
         <div className="flex items-center gap-0.5">
-          <button type="button" aria-label={`Attach a document or up to ${MAX_IMAGES} images`} disabled={props.uploading || props.streaming} onClick={() => fileInput.current?.click()} className={`${iconButton} text-muted hover:bg-sheet hover:text-ink disabled:text-faint`}>
+          <button type="button" aria-label={`Attach documents or up to ${MAX_IMAGES} images`} disabled={props.uploading || props.streaming} onClick={() => fileInput.current?.click()} className={`${iconButton} text-muted hover:bg-sheet hover:text-ink disabled:text-faint`}>
             <span className={`material-symbols-outlined text-[22px] ${props.uploading ? "animate-spin" : ""}`} aria-hidden="true">{props.uploading ? "progress_activity" : "add"}</span>
           </button>
-          <input ref={fileInput} type="file" multiple accept=".pdf,.docx,.txt,image/*" className="hidden" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) props.onAttach(files); }} />
+          <input ref={fileInput} type="file" multiple accept={`${DOCUMENT_ACCEPT},image/*`} className="hidden" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) props.onAttach(files); }} />
           <button type="button" aria-pressed={props.searchMode} onClick={() => props.onSearchMode(!props.searchMode)} className={toggle(props.searchMode)}>
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">travel_explore</span>
             <span className="sr-only">Search mode</span>

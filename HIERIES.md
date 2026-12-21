@@ -7,13 +7,14 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - Next.js 16 App Router + TypeScript + Tailwind CSS v4
 - Better Auth (email/password + Google & GitHub OAuth) + Prisma adapter → PostgreSQL
 - NVIDIA NIM (OpenAI-compatible API)
-- Document parsing in-memory only (no storage): unpdf (PDF), mammoth (DOCX); parsed text cached 30 min in `services/ai/document-store.ts` for doc chat
+- Documents are read **in the browser, in memory** (`lib/document-reader.ts`: unpdf for PDF, mammoth for DOCX, streamed decoding for text files). Nothing is uploaded or stored, so there is no upload size limit (only the device's memory) and Vercel's 4.5 MB request limit never applies to the file. For each message `lib/document-search.ts` picks the relevant passages (chunk + keyword/IDF scoring, fair share per document, opening chunk always kept) within a budget (16 000 chars; 48 000 for long-context models; the server refuses over 60 000). The Documents page analysis gets the start plus samples from throughout the file.
+- Chat takes any number of documents per conversation (kept until removed or a new chat).
 - Document generation: multiple topics per request, default output Word (.docx) + PDF; chat supports search mode, research-mode saving, and document attachments
 - Chat (Claude-style): saved conversations (`Conversation`/`ChatMessage`), a model picker (one model per chat, switch any time; each reply records its model), Markdown replies (react-markdown + remark-gfm + rehype-highlight, raw HTML skipped)
 
 ## Images in chat (learning & research)
-- Attach (+) takes PDF/DOCX/TXT or up to 4 images (camera or gallery). `lib/image-compress.ts` shrinks each in the browser to a JPEG data URL ≤ 170 000 chars (long edge ≤ 1600 px, quality then size stepped down) plus a ≤ 30 KB thumbnail. NIM's hosted API refuses inline base64 images over ~180 KB (it then wants an NVCF asset upload); staying under it means the Assets API is never needed. `/api/chat` refuses anything over 180 000 chars with a clear 400.
-- `services/ai/vision.ts` reads each image once, **one image per request**, with the vision model (`DEFAULT_VISION_MODEL` in `lib/models.ts`, override `NVIDIA_VISION_MODEL`) into study notes: transcription (equations in LaTeX), diagrams/charts/tables, key concepts, `[unclear]` marks. A failed read becomes a short note; the message still goes through.
+- Attach (+) takes any number of documents and up to 20 images per message (camera or gallery). `lib/image-compress.ts` shrinks each in the browser to a JPEG data URL ≤ 170 000 chars (long edge ≤ 1600 px, quality then size stepped down) plus a ≤ 14 KB thumbnail (20 × 184 KB ≈ 3.7 MB keeps the request under Vercel's 4.5 MB body limit). NIM's hosted API refuses inline base64 images over ~180 KB (it then wants an NVCF asset upload); staying under it means the Assets API is never needed. `/api/chat` refuses anything over 180 000 chars with a clear 400.
+- `services/ai/vision.ts` reads each image once, **one image per request**, four at a time (NIM rate limits), with the vision model (`DEFAULT_VISION_MODEL` in `lib/models.ts`, override `NVIDIA_VISION_MODEL`) into study notes: transcription (equations in LaTeX), diagrams/charts/tables, key concepts, `[unclear]` marks. A failed read becomes a short note; the message still goes through.
 - The notes are saved inside the user message as `<image-notes>` blocks (`lib/image-notes.ts`), so every model, text-only ones too, Regenerate and later turns work from text and the image is never re-sent. A `vision: true` model also gets the single image itself on the turn it is sent.
 - `ChatMessage.attachments` (JSONB) keeps thumbnails only; full images are not stored. The UI hides the notes behind "What the AI saw".
 - Images go with saved chats only (not the stateless `{ messages }` form Research uses).
@@ -24,7 +25,8 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - `components/(auth|dashboard|...)` — feature component shells
 - `lib/` — infra clients (prisma.ts, auth.tsx, auth-client.ts, nvidia.ts, email.tsx, utils.ts)
 - `emails/` — React Email templates (verify, reset, password-changed, welcome); preview with `pnpm email:dev`
-- `services/ai/*` — domain logic (chat streaming, document Q&A/analysis, generation, parsing, in-memory document store)
+- `services/ai/*` — domain logic (chat streaming, image reading, document Q&A/analysis, generation)
+- `lib/document-reader.ts`, `lib/document-search.ts` — in-browser document reading and passage selection
 - `services/export/*` — markdown → .docx (docx pkg) and → .pdf (pdfkit, Helvetica only)
 - `services/research/*` — topic/message CRUD
 - `services/chat/conversations.ts` — chat history CRUD (owner-scoped)
