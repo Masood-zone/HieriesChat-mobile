@@ -32,7 +32,11 @@ const IMAGE_NOTES_PROMPT =
   "wrote from an image the user attached. Treat them as what the image " +
   "shows (the user sees the image, not the notes, so don't mention the " +
   "notes themselves). If the notes mark something [unclear] or seem " +
-  "incomplete, say so rather than guessing. When the user's question is " +
+  "incomplete, say so rather than guessing. If a block says the image " +
+  "could not be read, tell the user in one short sentence that you couldn't " +
+  "see it this time and to send it again in a minute; don't invent its " +
+  "contents. If a block holds only text read from the image, work from that " +
+  "text and mention that diagrams or pictures weren't described. When the user's question is " +
   "about a problem in the image, teach: explain the steps and the concepts.";
 
 const textOf = (c: ChatTurn["content"]) =>

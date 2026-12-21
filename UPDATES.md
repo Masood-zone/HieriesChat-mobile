@@ -1,5 +1,18 @@
 # Updates
 
+## v0.5.0 — Images survive NVIDIA outages (2026-12-21)
+
+### Fixed
+- "503 content safety screening is temporarily unavailable" (NVIDIA's image safety check being down) no longer loses the image:
+  - transient failures (429, 5xx, timeouts) are retried up to 3 times per model with backoff; the reply shows "NVIDIA's image safety check was unavailable, trying again…"
+  - then backup vision models are tried: `NVIDIA_VISION_FALLBACKS`, or vision models found in the key's `/v1/models` list
+  - if NVIDIA can't read the image at all, the text read from it on the device (Tesseract OCR, started when the image is attached) is used, so textbook pages, worksheets and slides still get answered
+- Failures show a plain notice on the message ("Only the text in this image was read" / "Couldn't see this image … send it again in a minute") instead of the raw API error, and the reply model is told not to invent the image's contents
+
+### Verified
+- Lint, type-check and `next build` pass
+- Mock NIM returning NVIDIA's exact 503: main model down → backup model answered (5.6 s); one-off 503 → retry succeeded (2.5 s); every model down → on-device text used for a text image, clear "Couldn't see this image" notice for a photo (13 s)
+
 ## v0.4.0 — Any number of documents, no file size limit, 20 images (2026-12-21)
 
 ### Changed

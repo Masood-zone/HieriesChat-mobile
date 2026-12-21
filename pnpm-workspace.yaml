@@ -1,6 +1,7 @@
 allowBuilds:
   esbuild: true
   sharp: false
+  tesseract.js: false
   unrs-resolver: false
   prisma: true
   '@prisma/client': true
