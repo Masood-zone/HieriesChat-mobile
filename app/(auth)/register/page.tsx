@@ -26,7 +26,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between px-page-margin pt-14 pb-8">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto flex flex-col justify-between px-page-margin pt-14 pb-8">
       <header className="flex-1 flex flex-col items-center justify-center text-center pt-6 pb-8">
         <div className="mb-5 flex items-center justify-center" aria-hidden="true">
           <svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">

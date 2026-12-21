@@ -35,7 +35,7 @@ function LoginForm() {
   }
 
   return (
-    <main className="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between px-page-margin pt-14 pb-8">
+    <main className="min-h-dvh w-full max-w-[390px] mx-auto flex flex-col justify-between px-page-margin pt-14 pb-8">
       <header className="flex-1 flex flex-col items-center justify-center text-center pt-6 pb-8">
         <div
           className="mb-5 flex items-center justify-center"
@@ -179,7 +179,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-[884px] w-full max-w-[390px] mx-auto flex items-center justify-center">
+        <main className="min-h-dvh w-full max-w-[390px] mx-auto flex items-center justify-center">
           <span
             className="material-symbols-outlined text-[32px] text-gold animate-spin"
             aria-label="Loading"

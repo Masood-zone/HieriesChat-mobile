@@ -39,13 +39,17 @@ export async function POST(req: Request) {
         for await (const chunk of streamDocumentChat({
           documentText: doc.text,
           messages: parsed.data.messages,
+          signal: req.signal,
         })) {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
         }
       } catch (error) {
         controller.enqueue(
           encoder.encode(
-            `data: ${JSON.stringify({ type: "error", content: String(error) })}\n\n`,
+            `data: ${JSON.stringify({
+              type: "error",
+              content: error instanceof Error ? error.message : String(error),
+            })}\n\n`,
           ),
         );
       } finally {

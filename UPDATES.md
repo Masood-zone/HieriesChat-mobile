@@ -1,5 +1,23 @@
 # Updates
 
+## v0.2.0 — Consistency & polish pass (2026-12-21)
+
+### Fixed
+- Brand: last "HeireisChat" leftover in the dashboard header renamed to "HieriesChat"
+- Dashboard "Recent" is now real: recent chats and research topics merged newest-first (top 8), with loading/error/empty states
+- Research detail and Documents pages render assistant replies (and the document AI analysis) as Markdown instead of raw text
+- Research topics list: adding a message now bumps the topic's `updatedAt` (list re-sorts), and the preview shows the latest message, not the first
+- Documents chat: reuses the shared `readChatStream` SSE reader; API errors report the real message; the upstream request honours the client's abort signal
+- Generate page: "Copy markdown" uses the shared `copyText` with a "Copied" confirmation
+- Viewport: auth/landing pages use `min-h-dvh` instead of a fixed `min-h-[884px]`
+- Copy: landing and Settings no longer claim the user brings an API key (AI runs server-side on NVIDIA NIM)
+
+### Removed
+- Dead code: `answerQuestionAboutDocument`, `deleteDocument`, `updateTopicSummary`, unused `signInWithEmailAndPassword`/`signUpWithEmailAndPassword`/`useSession`, duplicate `timeAgo`/`truncate` helpers (now `formatRelativeTime`/`truncateText` from `lib/utils`)
+
+### Verified
+- `pnpm build` (type-check + production build) and `pnpm lint` pass
+
 ## v0.1.0 — Initial release (2026-12-20)
 
 ### Added

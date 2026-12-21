@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { formatRelativeTime } from "@/lib/utils";
 
 type TopicRow = {
   id: string;
@@ -13,17 +14,6 @@ type TopicRow = {
   updatedAt: string;
   messages: { content: string }[];
 };
-
-function timeAgo(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return "now";
-  if (mins < 60) return `${mins}m`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
 
 export default function ResearchPage() {
   const queryClient = useQueryClient();
@@ -151,7 +141,7 @@ export default function ResearchPage() {
                       </span>
                     </div>
                     <span className="font-label text-label-sm text-muted shrink-0 tabular-nums">
-                      {timeAgo(topic.updatedAt)}
+                      {formatRelativeTime(topic.updatedAt)}
                     </span>
                   </div>
                   {topic.messages[0]?.content && (

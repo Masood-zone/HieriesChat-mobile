@@ -70,7 +70,7 @@ export default function DashboardLayout({
           href="/dashboard"
           className="font-headline text-title-lg font-bold text-ink tracking-tight"
         >
-          Heireis<span className="text-gold-text">Chat</span>
+          Hieries<span className="text-gold-text">Chat</span>
         </Link>
         <Link
           href="/settings"
