@@ -6,6 +6,8 @@ import type { StreamingChunk } from "@/types/chat";
 export type StreamHandlers = {
   onText?: (fullText: string, delta: string) => void;
   onMeta?: (chunk: StreamingChunk) => void;
+  /** Progress before the reply starts ("Reading image…"); "" clears it. */
+  onStatus?: (status: string) => void;
 };
 
 export type StreamResult = {
@@ -42,6 +44,8 @@ export async function readChatStream(res: Response, handlers: StreamHandlers = {
         handlers.onText?.(text, chunk.content);
       } else if (chunk.type === "meta") {
         handlers.onMeta?.(chunk);
+      } else if (chunk.type === "status") {
+        handlers.onStatus?.(chunk.content ?? "");
       } else if (chunk.type === "error") {
         error = chunk.content || "The model returned an error.";
       }

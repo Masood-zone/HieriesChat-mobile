@@ -1,11 +1,16 @@
 import { nvidia, DEFAULT_MODEL } from "@/lib/nvidia";
 import { findChatModel } from "@/lib/models";
+import { hasImageNotes } from "@/lib/image-notes";
 import { StreamingChunk } from "@/types/chat";
+import type { ChatCompletionContentPart } from "openai/resources/chat/completions";
 
 export type ChatMode = "chat" | "search";
 
+/** A user turn may carry image parts (only the current turn, and only for a vision model). */
+export type ChatTurn = { role: string; content: string | ChatCompletionContentPart[] };
+
 export type ChatOptions = {
-  messages: { role: string; content: string }[];
+  messages: ChatTurn[];
   model?: string;
   mode?: ChatMode;
   documentText?: string;
@@ -20,7 +25,18 @@ const SEARCH_SYSTEM_PROMPT =
   "short structured lists where helpful. If you are unsure about a fact, say " +
   "so explicitly instead of guessing.";
 
+const IMAGE_NOTES_PROMPT =
+  "Some user messages contain <image-notes> blocks: notes a vision model " +
+  "wrote from an image the user attached. Treat them as what the image " +
+  "shows (the user sees the image, not the notes, so don't mention the " +
+  "notes themselves). If the notes mark something [unclear] or seem " +
+  "incomplete, say so rather than guessing. When the user's question is " +
+  "about a problem in the image, teach: explain the steps and the concepts.";
+
 const DOCUMENT_CONTEXT_BUDGET = 12000;
+
+const textOf = (c: ChatTurn["content"]) =>
+  typeof c === "string" ? c : c.map((p) => (p.type === "text" ? p.text : "")).join("\n");
 
 function buildSystemMessages(
   options: ChatOptions,
@@ -29,6 +45,10 @@ function buildSystemMessages(
 
   if (options.mode === "search") {
     system.push({ role: "system", content: SEARCH_SYSTEM_PROMPT });
+  }
+
+  if (options.messages.some((m) => m.role === "user" && hasImageNotes(textOf(m.content)))) {
+    system.push({ role: "system", content: IMAGE_NOTES_PROMPT });
   }
 
   if (options.documentText) {
@@ -64,10 +84,11 @@ export async function* streamChatResponse(
       stream: true,
       messages: [
         ...buildSystemMessages(options),
-        ...options.messages.map((m) => ({
-          role: m.role as "system" | "user" | "assistant",
-          content: m.content,
-        })),
+        ...options.messages.map((m) =>
+          m.role === "user"
+            ? { role: "user" as const, content: m.content }
+            : { role: m.role as "system" | "assistant", content: textOf(m.content) },
+        ),
       ],
     }, { signal: options.signal });
 

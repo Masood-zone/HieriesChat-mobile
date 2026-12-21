@@ -9,8 +9,11 @@ import {
   setAutoTitle,
   updateConversation,
 } from "@/services/chat/conversations";
-import { DEFAULT_CHAT_MODEL, findChatModel } from "@/lib/models";
-import type { StreamingChunk } from "@/types/chat";
+import { DEFAULT_CHAT_MODEL, IMAGE_MAX_CHARS, MAX_IMAGES, THUMB_MAX_CHARS, findChatModel } from "@/lib/models";
+import { stripImageNotes, withImageNotes } from "@/lib/image-notes";
+import { readImages } from "@/services/ai/vision";
+import type { ChatTurn } from "@/services/ai/chat";
+import type { ImageAttachment, StreamingChunk } from "@/types/chat";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -21,6 +24,20 @@ import { z } from "zod";
 //                                      streaming and the reply when the stream ends (also the
 //                                      partial reply when the user stops), so closing the page
 //                                      mid-reply loses nothing. No conversationId starts one.
+//   images (with message, saved chat only): shrunk in the browser to fit NIM's inline
+//                                      limit; read once by the vision model into notes that
+//                                      are saved in the user message (see services/ai/vision.ts).
+const imageSchema = z.object({
+  dataUrl: z
+    .string()
+    .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "Images must be JPEG, PNG or WebP data URLs.")
+    .max(IMAGE_MAX_CHARS, "Image too large: remove it and attach it again."),
+  thumbUrl: z.string().regex(/^data:image\/(jpeg|png|webp);base64,/).max(THUMB_MAX_CHARS),
+  name: z.string().trim().max(200).default("image"),
+  width: z.number().int().positive().max(10_000).optional(),
+  height: z.number().int().positive().max(10_000).optional(),
+});
+
 const bodySchema = z
   .object({
     messages: z
@@ -28,14 +45,18 @@ const bodySchema = z
       .min(1)
       .optional(),
     conversationId: z.string().min(1).optional(),
-    message: z.string().trim().min(1).max(20000).optional(),
+    message: z.string().trim().max(20000).optional(),
+    images: z.array(imageSchema).max(MAX_IMAGES).optional(),
     regenerate: z.boolean().optional(),
     model: z.string().optional(),
     mode: z.enum(["chat", "search"]).optional(),
     documentId: z.string().optional(),
   })
-  .refine((b) => b.messages || b.message || (b.regenerate && b.conversationId), {
+  .refine((b) => b.messages || b.message || b.images?.length || (b.regenerate && b.conversationId), {
     message: "Send messages, a message, or regenerate with a conversationId.",
+  })
+  .refine((b) => !b.images?.length || (!b.messages && !b.regenerate), {
+    message: "Images can only be sent with a new message in a saved chat.",
   });
 
 export const maxDuration = 60;
@@ -48,8 +69,15 @@ export async function POST(req: Request) {
   const userId = session.user.id;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: "Invalid body" }, { status: 400 });
+  if (!parsed.success) {
+    // Image problems get their own message (the user can act on it); anything else is a bad request.
+    const imageIssue = parsed.error.issues.find((i) => i.path[0] === "images");
+    return NextResponse.json({ error: imageIssue ? imageIssue.message : "Invalid body" }, { status: 400 });
+  }
   const body = parsed.data;
+  const images = body.images ?? [];
+  if (!body.messages && !body.regenerate && !body.message && !images.length)
+    return NextResponse.json({ error: "Empty message" }, { status: 400 });
 
   if (body.model && !findChatModel(body.model))
     return NextResponse.json({ error: `Unknown model: ${body.model}` }, { status: 400 });
@@ -64,7 +92,7 @@ export async function POST(req: Request) {
   }
 
   // ── Stateless (history in the request) ──────────────────────────────────────
-  if (body.messages && !body.message && !body.regenerate) {
+  if (body.messages && !body.message && !body.regenerate && !images.length) {
     return stream(async (send) => {
       for await (const chunk of streamChatResponse({
         messages: body.messages!, model: body.model, mode: body.mode, documentText, signal: req.signal,
@@ -82,7 +110,7 @@ export async function POST(req: Request) {
 
   const conversationId = conversation.id;
   const model = findChatModel(conversation.model) ? conversation.model : DEFAULT_CHAT_MODEL;
-  let history = conversation.messages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+  let history: ChatTurn[] = conversation.messages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
   const firstExchange = !conversation.messages.some((m) => m.role === "assistant");
 
   if (body.regenerate) {
@@ -94,13 +122,36 @@ export async function POST(req: Request) {
     }
     if (!history.length || history.at(-1)!.role !== "user")
       return NextResponse.json({ error: "Nothing to regenerate" }, { status: 400 });
-  } else {
+  } else if (!images.length) {
     await addChatMessage(conversationId, "user", body.message!);
     history.push({ role: "user", content: body.message! });
   }
 
   return stream(async (send) => {
     send({ type: "meta", conversationId, model });
+
+    if (images.length && !body.regenerate) {
+      // Read the images first: their notes are part of the saved user message.
+      const text = body.message?.trim() || (images.length > 1 ? "Explain these images." : "Explain this image.");
+      send({ type: "status", content: images.length > 1 ? `Reading ${images.length} images…` : "Reading image…" });
+      const read = await readImages(images, text, req.signal);
+      const content = withImageNotes(text, read.map((r, i) => ({ index: i + 1, name: r.name, notes: r.notes })));
+      const attachments: ImageAttachment[] = images.map((img) => ({
+        kind: "image", name: img.name, thumbUrl: img.thumbUrl, width: img.width, height: img.height,
+      }));
+      await addChatMessage(conversationId, "user", content, undefined, attachments);
+      if (req.signal.aborted) return;
+      // A model that sees images also gets the one image itself on this turn (history stays text,
+      // so it is never uploaded again). With several images, the notes carry them.
+      history.push(
+        findChatModel(model)?.vision && images.length === 1 && read[0].ok
+          ? { role: "user", content: [{ type: "text", text: content }, { type: "image_url", image_url: { url: images[0].dataUrl } }] }
+          : { role: "user", content },
+      );
+      send({ type: "meta", conversationId, userContent: content });
+      send({ type: "status", content: "" });
+    }
+
     let reply = "";
     let failed = false;
     try {
@@ -116,7 +167,9 @@ export async function POST(req: Request) {
       if (reply.trim()) await addChatMessage(conversationId, "assistant", reply, model);
     }
     if (firstExchange && reply.trim() && !failed && !req.signal.aborted) {
-      const firstUser = history.find((m) => m.role === "user")?.content ?? "";
+      const first = history.find((m) => m.role === "user")?.content ?? "";
+      const firstText = typeof first === "string" ? first : first.map((p) => (p.type === "text" ? p.text : "")).join("");
+      const firstUser = stripImageNotes(firstText) || "A question about an image";
       const title = await generateTitle(firstUser, reply).catch(() => fallbackTitle(firstUser));
       await setAutoTitle(conversationId, title);
       send({ type: "meta", conversationId, title });

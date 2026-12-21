@@ -11,6 +11,13 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 - Document generation: multiple topics per request, default output Word (.docx) + PDF; chat supports search mode, research-mode saving, and document attachments
 - Chat (Claude-style): saved conversations (`Conversation`/`ChatMessage`), a model picker (one model per chat, switch any time; each reply records its model), Markdown replies (react-markdown + remark-gfm + rehype-highlight, raw HTML skipped)
 
+## Images in chat (learning & research)
+- Attach (+) takes PDF/DOCX/TXT or up to 4 images (camera or gallery). `lib/image-compress.ts` shrinks each in the browser to a JPEG data URL ≤ 170 000 chars (long edge ≤ 1600 px, quality then size stepped down) plus a ≤ 30 KB thumbnail. NIM's hosted API refuses inline base64 images over ~180 KB (it then wants an NVCF asset upload); staying under it means the Assets API is never needed. `/api/chat` refuses anything over 180 000 chars with a clear 400.
+- `services/ai/vision.ts` reads each image once, **one image per request**, with the vision model (`DEFAULT_VISION_MODEL` in `lib/models.ts`, override `NVIDIA_VISION_MODEL`) into study notes: transcription (equations in LaTeX), diagrams/charts/tables, key concepts, `[unclear]` marks. A failed read becomes a short note; the message still goes through.
+- The notes are saved inside the user message as `<image-notes>` blocks (`lib/image-notes.ts`), so every model, text-only ones too, Regenerate and later turns work from text and the image is never re-sent. A `vision: true` model also gets the single image itself on the turn it is sent.
+- `ChatMessage.attachments` (JSONB) keeps thumbnails only; full images are not stored. The UI hides the notes behind "What the AI saw".
+- Images go with saved chats only (not the stateless `{ messages }` form Research uses).
+
 ## Structure
 - `app/` — routes/pages (thin wiring only)
 - `components/ui/` — UI primitives (button, input, textarea)
@@ -46,7 +53,7 @@ Vercel-hosted web platform for learners: research topics, AI help, document uplo
 
 ## Env (`.env.local`, gitignored)
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, `NVIDIA_API_KEY`
-Optional: `NVIDIA_MODEL` (default model for document features), `NVIDIA_BASE_URL` (another OpenAI-compatible server, e.g. a local mock for testing).
+Optional: `NVIDIA_MODEL` (default model for document features), `NVIDIA_VISION_MODEL` (reads attached images; default: the catalog's vision model), `NVIDIA_BASE_URL` (another OpenAI-compatible server, e.g. a local mock for testing).
 Email (SMTP, via nodemailer + React Email): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`.
 Without `SMTP_HOST` in development, emails are printed to the terminal instead of sent.
 Plus optional social OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`.

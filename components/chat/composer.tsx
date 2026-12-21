@@ -2,18 +2,21 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { ModelPicker } from "@/components/chat/model-picker";
+import { MAX_IMAGES } from "@/lib/models";
 
 export type ComposerHandle = { focus: () => void };
 
 type Attachment = { documentId: string; fileName: string };
+type ImageChip = { thumbUrl: string; name: string };
 
 const iconButton =
   "inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
 
 /**
  * The message box: an auto-growing text area on top (up to ~6 lines), and a
- * row of controls under it: attach, search mode, research mode, the model chip
- * and Send (which turns into Stop while a reply is streaming).
+ * row of controls under it: attach (documents, photos and images), search mode,
+ * research mode, the model chip and Send (which turns into Stop while a reply
+ * is streaming). Attached images show as thumbnails above the box.
  */
 export const Composer = forwardRef<ComposerHandle, {
   value: string;
@@ -29,7 +32,9 @@ export const Composer = forwardRef<ComposerHandle, {
   onResearchMode: (v: boolean) => void;
   attachment: Attachment | null;
   onRemoveAttachment: () => void;
-  onAttach: (file: File) => void;
+  onAttach: (files: File[]) => void;
+  images: ImageChip[];
+  onRemoveImage: (index: number) => void;
   uploading: boolean;
   uploadError: string | null;
 }>(function Composer(props, ref) {
@@ -45,11 +50,31 @@ export const Composer = forwardRef<ComposerHandle, {
     el.style.height = `${Math.min(el.scrollHeight, 6 * 24 + 20)}px`;
   }, [props.value]);
 
-  const canSend = !!props.value.trim() && !props.streaming && !props.uploading;
+  const canSend = (!!props.value.trim() || props.images.length > 0) && !props.streaming && !props.uploading;
   const toggle = (on: boolean) => `${iconButton} ${on ? "bg-gold-tint text-gold-text" : "text-muted hover:bg-sheet hover:text-ink"}`;
 
   return (
     <div className="flex flex-col gap-1.5">
+      {props.images.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Attached images">
+          {props.images.map((img, i) => (
+            <li key={i} className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local data: URL thumbnail */}
+              <img src={img.thumbUrl} alt={img.name} className="h-16 w-16 rounded-md border border-border object-cover" />
+              <button
+                type="button"
+                aria-label={`Remove ${img.name}`}
+                onClick={() => props.onRemoveImage(i)}
+                className="absolute -top-3 -right-3 inline-flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink text-surface shadow">
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">close</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {(props.attachment || props.uploadError || props.searchMode || props.researchMode) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {props.attachment && (
@@ -72,7 +97,7 @@ export const Composer = forwardRef<ComposerHandle, {
           ref={area}
           rows={1}
           value={props.value}
-          placeholder="Message HieriesChat"
+          placeholder={props.images.length ? "Ask about the image (optional)" : "Message HieriesChat"}
           aria-label="Message HieriesChat"
           onChange={(e) => props.onChange(e.target.value)}
           onKeyDown={(e) => {
@@ -85,10 +110,10 @@ export const Composer = forwardRef<ComposerHandle, {
           className="block max-h-[164px] min-h-[44px] w-full resize-none border-0 bg-transparent px-2 py-2.5 font-body text-body-lg text-ink placeholder:text-faint focus:outline-none focus:ring-0"
         />
         <div className="flex items-center gap-0.5">
-          <button type="button" aria-label="Attach a document" disabled={props.uploading || props.streaming} onClick={() => fileInput.current?.click()} className={`${iconButton} text-muted hover:bg-sheet hover:text-ink disabled:text-faint`}>
+          <button type="button" aria-label={`Attach a document or up to ${MAX_IMAGES} images`} disabled={props.uploading || props.streaming} onClick={() => fileInput.current?.click()} className={`${iconButton} text-muted hover:bg-sheet hover:text-ink disabled:text-faint`}>
             <span className={`material-symbols-outlined text-[22px] ${props.uploading ? "animate-spin" : ""}`} aria-hidden="true">{props.uploading ? "progress_activity" : "add"}</span>
           </button>
-          <input ref={fileInput} type="file" accept=".pdf,.docx,.txt" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) props.onAttach(f); }} />
+          <input ref={fileInput} type="file" multiple accept=".pdf,.docx,.txt,image/*" className="hidden" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; if (files.length) props.onAttach(files); }} />
           <button type="button" aria-pressed={props.searchMode} onClick={() => props.onSearchMode(!props.searchMode)} className={toggle(props.searchMode)}>
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">travel_explore</span>
             <span className="sr-only">Search mode</span>

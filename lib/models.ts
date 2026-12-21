@@ -11,6 +11,7 @@ export type ChatModel = {
   id: string;
   label: string;
   blurb: string;
+  /** Sees images directly (the others get the vision model's notes, see services/ai/vision.ts). */
   vision?: boolean;
   context?: number;
   /** Extra request fields for this model (sampling, thinking switches). */
@@ -47,6 +48,20 @@ export const CHAT_MODELS: ChatModel[] = [
 ];
 
 export const DEFAULT_CHAT_MODEL = CHAT_MODELS[0].id;
+
+/** Reads attached images into notes for every chat model. Server override: NVIDIA_VISION_MODEL. */
+export const DEFAULT_VISION_MODEL = CHAT_MODELS.find((m) => m.vision)!.id;
+
+/** Images per message: each is read in its own request (many NIM vision models take only one). */
+export const MAX_IMAGES = 4;
+/**
+ * NIM's hosted API rejects inline base64 images over ~180 KB (it then wants a
+ * separate NVCF asset upload). Images are shrunk in the browser to stay under
+ * IMAGE_TARGET_CHARS; the server refuses anything over IMAGE_MAX_CHARS.
+ */
+export const IMAGE_TARGET_CHARS = 170_000;
+export const IMAGE_MAX_CHARS = 180_000;
+export const THUMB_MAX_CHARS = 30_000;
 
 export function findChatModel(id: string | null | undefined): ChatModel | undefined {
   return CHAT_MODELS.find((m) => m.id === id);

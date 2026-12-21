@@ -26,7 +26,7 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
         <Dialog.Content className="chat-motion fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[85dvh] w-full max-w-[390px] overflow-y-auto rounded-t-xl border border-border bg-surface px-page-margin pt-2 pb-[max(16px,env(safe-area-inset-bottom))] shadow-lg focus:outline-none">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" aria-hidden="true" />
           <Dialog.Title className="font-headline text-title-md text-ink">Choose a model</Dialog.Title>
-          <Dialog.Description className="mt-0.5 font-body text-body-md text-muted">Used from your next message in this chat.</Dialog.Description>
+          <Dialog.Description className="mt-0.5 font-body text-body-md text-muted">Used from your next message in this chat. Every model can answer about images you attach.</Dialog.Description>
           <ul className="mt-3 flex flex-col gap-1" role="listbox" aria-label="Models">
             {CHAT_MODELS.map((m) => {
               const active = m.id === value;
@@ -39,7 +39,10 @@ export function ModelPicker({ value, onChange, disabled }: { value: string; onCh
                       className={`flex min-h-[56px] w-full items-center gap-3 rounded-md px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${active ? "bg-gold-tint" : "hover:bg-sheet"}`}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-label text-label-lg text-ink">{m.label}</span>
+                        <span className="flex items-center gap-1.5 font-label text-label-lg text-ink">
+                          {m.label}
+                          {m.vision && <span className="rounded-full bg-gold-tint px-2 py-0.5 font-label text-label-sm text-gold-text">Sees images</span>}
+                        </span>
                         <span className="block font-body text-body-md text-muted">{m.blurb}</span>
                       </span>
                       {active && <span className="material-symbols-outlined text-[20px] text-gold-text" aria-hidden="true">check</span>}

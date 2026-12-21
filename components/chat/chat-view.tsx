@@ -8,9 +8,12 @@ import { getSession } from "@/lib/auth-client";
 import { DEFAULT_CHAT_MODEL, findChatModel, modelLabel } from "@/lib/models";
 import { useChatStream } from "@/hooks/useChatStream";
 import { AssistantMessage, UserMessage, type UiMessage } from "@/components/chat/message-bubble";
+import { stripImageNotes } from "@/lib/image-notes";
 import { Composer, type ComposerHandle } from "@/components/chat/composer";
 import { EmptyState } from "@/components/chat/empty-state";
 import { CONVERSATIONS_KEY, HistorySheet } from "@/components/chat/history-sheet";
+import { isImageFile, prepareImage, type PreparedImage } from "@/lib/image-compress";
+import { MAX_IMAGES } from "@/lib/models";
 import type { ConversationDTO } from "@/types/chat";
 
 export const LAST_CONVERSATION_KEY = "hieries.lastConversation";
@@ -58,6 +61,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
   const [attachment, setAttachment] = useState<Attachment | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [images, setImages] = useState<PreparedImage[]>([]);
 
   const composer = useRef<ComposerHandle>(null);
   const thread = useRef<HTMLDivElement>(null);
@@ -76,7 +80,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
         const c = data.conversation;
         setTitle(c.title);
         setModel(findChatModel(c.model) ? c.model : DEFAULT_CHAT_MODEL);
-        setMessages(c.messages.map((m) => ({ id: m.id, role: m.role === "assistant" ? "assistant" : "user", content: m.content, model: m.model })));
+        setMessages(c.messages.map((m) => ({ id: m.id, role: m.role === "assistant" ? "assistant" : "user", content: m.content, model: m.model, images: m.attachments?.filter((a) => a.kind === "image").map((a) => ({ thumbUrl: a.thumbUrl, name: a.name })) })));
         remember(LAST_CONVERSATION_KEY, c.id);
       })
       .catch((e) => {
@@ -132,15 +136,19 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     }
   }
 
-  const run = useCallback(async (opts: { text?: string; regenerate?: boolean }) => {
-    const question = opts.text ?? [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+  const run = useCallback(async (opts: { text?: string; regenerate?: boolean; images?: PreparedImage[] }) => {
+    const sentImages = opts.images ?? [];
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    const question = opts.text || stripImageNotes(lastUser?.content ?? "") || (sentImages.length || lastUser?.images?.length ? "Question about an image" : "");
     atBottom.current = true;
     setShowJump(false);
     setMessages((prev) => {
       let base = prev;
       // Retry/regenerate: replace the last reply instead of adding one.
       if (opts.regenerate && base.at(-1)?.role === "assistant") base = base.slice(0, -1);
-      const add: UiMessage[] = opts.text ? [{ id: localId(), role: "user", content: opts.text }] : [];
+      const add: UiMessage[] = opts.text || sentImages.length
+        ? [{ id: localId(), role: "user", content: opts.text ?? "", images: sentImages.map((i) => ({ thumbUrl: i.thumbUrl, name: i.name })) }]
+        : [];
       return [...base, ...add, { id: localId(), role: "assistant", content: "", model, status: "streaming" }];
     });
 
@@ -148,7 +156,9 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     // server answered), a retry sends the question again as a new message.
     const body: Record<string, unknown> = conversationId && opts.regenerate
       ? { conversationId, regenerate: true, model }
-      : { ...(conversationId ? { conversationId } : {}), message: opts.text ?? question, model };
+      : { ...(conversationId ? { conversationId } : {}), message: opts.text ?? (sentImages.length ? "" : question), model };
+    if (sentImages.length && !opts.regenerate)
+      body.images = sentImages.map(({ dataUrl, thumbUrl, name, width, height }) => ({ dataUrl, thumbUrl, name, width, height }));
     if (searchMode) body.mode = "search";
     if (attachment) body.documentId = attachment.documentId;
 
@@ -159,6 +169,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
 
     const result = await send(body, {
       onText: (full) => { pending = full; if (!frame) frame = requestAnimationFrame(flush); },
+      onStatus: (status) => patchLast((m) => ({ ...m, statusText: status || undefined })),
       onMeta: (chunk) => {
         if (chunk.conversationId && chunk.conversationId !== conversationId) {
           setConversationId(chunk.conversationId);
@@ -167,6 +178,17 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
           window.history.replaceState(null, "", `/chat/${chunk.conversationId}`);
         }
         if (chunk.model) patchLast((m) => ({ ...m, model: chunk.model }));
+        if (chunk.userContent) {
+          // The saved question now carries the image notes ("What the AI saw").
+          const saved = chunk.userContent;
+          setMessages((prev) => {
+            const i = prev.findLastIndex((m) => m.role === "user");
+            if (i < 0) return prev;
+            const next = prev.slice();
+            next[i] = { ...prev[i], content: saved };
+            return next;
+          });
+        }
         if (chunk.title) setTitle(chunk.title);
         queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
       },
@@ -176,6 +198,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     patchLast((m) => ({
       ...m,
       content: result.text || m.content,
+      statusText: undefined,
       status: result.error ? "error" : result.aborted ? (result.text ? "stopped" : undefined) : undefined,
       error: result.error ?? undefined,
     }));
@@ -188,9 +211,11 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
 
   const onSend = () => {
     const text = input.trim();
-    if (!text || streaming || uploading) return;
+    if ((!text && !images.length) || streaming || uploading) return;
     setInput("");
-    void run({ text });
+    const sent = images;
+    setImages([]);
+    void run({ text, images: sent });
   };
 
   const retry = () => { if (!streaming) void run({ regenerate: true }); };
@@ -201,7 +226,31 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     if (conversationId) api.patch(`/chat/conversations/${conversationId}`, { model: id }).catch(() => { /* sent again with the next message */ });
   };
 
-  async function attach(file: File) {
+  /** Images are shrunk here and sent with the next message; a document goes to the document reader. */
+  async function attach(files: File[]) {
+    const pictures = files.filter(isImageFile);
+    if (pictures.length) return attachImages(pictures);
+    if (files[0]) return attachDocument(files[0]);
+  }
+
+  async function attachImages(files: File[]) {
+    setUploadError(null);
+    const room = MAX_IMAGES - images.length;
+    if (room <= 0) { setUploadError(`Up to ${MAX_IMAGES} images per message.`); return; }
+    setUploading(true);
+    const ready: PreparedImage[] = [];
+    let error: string | null = files.length > room ? `Up to ${MAX_IMAGES} images per message: added the first ${room}.` : null;
+    for (const file of files.slice(0, room)) {
+      try { ready.push(await prepareImage(file)); }
+      catch (err) { error = err instanceof Error ? err.message : "Could not attach this image."; }
+    }
+    setImages((prev) => [...prev, ...ready].slice(0, MAX_IMAGES));
+    setUploadError(error);
+    setUploading(false);
+    composer.current?.focus();
+  }
+
+  async function attachDocument(file: File) {
     setUploading(true);
     setUploadError(null);
     try {
@@ -225,6 +274,7 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
     setMessages([]);
     setInput("");
     setAttachment(null);
+    setImages([]);
     setLoadError(null);
     atBottom.current = true;
     setShowJump(false);
@@ -328,6 +378,8 @@ export function ChatView({ conversationId: initialId }: { conversationId?: strin
           attachment={attachment}
           onRemoveAttachment={() => setAttachment(null)}
           onAttach={attach}
+          images={images}
+          onRemoveImage={(i) => setImages((prev) => prev.filter((_, j) => j !== i))}
           uploading={uploading}
           uploadError={uploadError}
         />
