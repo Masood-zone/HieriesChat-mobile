@@ -5,7 +5,8 @@ export async function listTopics(userId: string): Promise<Topic[]> {
   return prisma.topic.findMany({
     where: { userId },
     orderBy: { updatedAt: "desc" },
-    include: { messages: { orderBy: { createdAt: "asc" }, take: 1 } },
+    // Preview line on the list page: the LATEST message, not the first one.
+    include: { messages: { orderBy: { createdAt: "desc" }, take: 1 } },
   });
 }
 

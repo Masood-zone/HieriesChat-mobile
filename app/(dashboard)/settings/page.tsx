@@ -1,10 +1,17 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { signOut } from "@/lib/auth-client";
 
 export default function SettingsPage() {
+  const [signingOut, setSigningOut] = useState(false);
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
   return (
-    <section className="flex flex-col gap-section">
+    <section className="flex flex-col gap-section pb-6">
       <div className="flex items-center justify-between">
         <h1 className="font-headline text-headline-lg text-ink">Settings</h1>
       </div>
@@ -23,12 +30,22 @@ export default function SettingsPage() {
         </div>
         <button
           type="button"
+          disabled={signingOut}
           onClick={async () => {
-            await signOut();
+            setSigningOut(true);
+            try {
+              await signOut();
+              // Clear cached queries (session, topics) so the next page
+              // starts from a signed-out state.
+              queryClient.clear();
+              router.replace("/login");
+            } catch {
+              setSigningOut(false);
+            }
           }}
-          className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-md border border-danger bg-danger-tint text-danger font-label text-label-md hover:bg-danger active:bg-danger transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-md border border-danger bg-danger-tint text-danger font-label text-label-md hover:bg-danger active:bg-danger transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
         >
-          Sign out
+          {signingOut ? "Signing out…" : "Sign out"}
         </button>
       </div>
     </section>

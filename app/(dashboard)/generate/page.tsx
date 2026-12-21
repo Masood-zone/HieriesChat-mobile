@@ -30,7 +30,7 @@ export default function GeneratePage() {
   }
 
   return (
-    <section className="flex flex-col gap-section">
+    <section className="flex flex-col gap-section pb-6">
       <div className="flex items-center justify-between">
         <h1 className="font-headline text-headline-lg text-ink">Generate</h1>
       </div>

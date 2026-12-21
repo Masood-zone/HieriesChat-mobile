@@ -29,7 +29,7 @@ export default function DocumentsPage() {
   }
 
   return (
-    <section className="flex flex-col gap-section">
+    <section className="flex flex-col gap-section pb-6">
       <div className="flex items-center justify-between">
         <h1 className="font-headline text-headline-lg text-ink">Documents</h1>
       </div>
@@ -39,7 +39,7 @@ export default function DocumentsPage() {
 
       <form onSubmit={handleUpload} className="flex flex-col gap-gutter-lg">
         <div className="flex flex-col gap-gutter-sm">
-          <label className="font-label text-label-md text-ink">Upload document (PDF or DOCX)</label>
+          <label className="font-label text-label-md text-ink">Upload document (PDF, DOCX or TXT)</label>
           <button
             type="button"
             className="flex items-center justify-center min-h-[52px] rounded-md border border-border bg-surface text-ink font-label text-label-lg hover:bg-gold-tint transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
